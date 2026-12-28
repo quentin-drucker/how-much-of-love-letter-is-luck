@@ -4,14 +4,24 @@ A playable digital version of the card game Love Letter (2019 edition, 21 cards,
 analysis: how much of the game is luck, and how much is skill?
 
 **Status:** the rules engine, nine computer strategies plus a look-ahead player, the first simulations, and the rebuilt
-cards and token are done. The playable table is next.
+cards and token, and the playable 3D table are done. The look is still a stand-in: art direction comes next.
 
 **First findings:** see [results/README.md](results/README.md). The plan behind them is in [experiments/README.md](experiments/README.md).
 
-## Running it
+## Playing it
 
 ```
 npm install
+npm run dev
+```
+
+Open the address it prints. You play against 1 to 5 computer rivals until someone has enough favor tokens. Click a card in
+your hand to choose it, and any face-up card to read it large. Rivals see only what a person in their seat could see, and
+cards hidden from you are never drawn, not even underneath. Add `?seed=7` to the address to replay the same shuffles.
+
+## Running the rest
+
+```
 npm test                          # rules, tricky cases, no leaked information
 node experiments/run.js           # all simulations, about 25 minutes, writes results/data.json
 node experiments/run.js 0.004     # quick trial of the same
@@ -20,6 +30,7 @@ npx vite                          # then open /tools/compare.html?cards=0,1,2,3,
 ```
 
 `src/engine/` holds the rules and players and knows nothing about the visuals. `src/art/` draws the cards and the 3D token.
+`src/table/` is the game on screen: `scene.js` the table and motion, `main.js` the turns and choices, `story.js` the sentences.
 
 ## Where the artwork lives
 
