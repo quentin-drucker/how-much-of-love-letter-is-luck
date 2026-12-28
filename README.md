@@ -66,3 +66,7 @@ python -m venv .venv
 Fonts: Pirata One and Cardo, both under the SIL Open Font License.
 
 Love Letter is a trademark of its publisher. This is a personal, noncommercial fan project with no affiliation.
+
+## Style mockups
+
+`prototypes/looks/` shows one original Guard card and a table in four styles: paper theater, block print, stained glass and embroidery. They are drawn in code, apart from the current favor token, and the game does not use them. Run `npm run dev`, then open `/prototypes/looks/` on that address.
