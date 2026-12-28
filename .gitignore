@@ -1,0 +1,16 @@
+# Publisher's artwork: Quentin's photos and every image made from them. Never commit.
+/references/
+/public/art/
+*.jpg
+*.jpeg
+*.png
+*.webp
+*.heic
+
+node_modules/
+dist/
+.venv/
+__pycache__/
+.env
+.playwright-cli/
+.DS_Store
