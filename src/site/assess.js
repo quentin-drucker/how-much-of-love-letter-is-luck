@@ -52,3 +52,4 @@ async function judge() {
 }
 show(true);
 for (let v = 0; v < 10; v++) for (const s of ['#hand', '#seen']) await put($(s).children[v].querySelector('canvas'), v, 190);
+pageReady();

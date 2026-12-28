@@ -12,3 +12,4 @@ for (let v = 0; v < 10; v++) {
   b.ariaLabel = `Enlarge the ${NAMES[v]}`; s.textContent = `${COPIES[v]} in the deck`; b.onclick = async () => view(await face(v), NAMES[v], L.layers(v)); b.append(c); li.append(b, s); deck.append(li);
 }
 for (let v = 0; v < 10; v++) await put(deck.children[v].querySelector('canvas'), v, 420);
+pageReady();

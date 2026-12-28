@@ -6,3 +6,4 @@ for (const [f, t] of [...NAMES.map((n, v) => [`${v}-${n.toLowerCase()}`, n]), ['
   img.style.height = 'auto'; b.onclick = async () => { await img.decode(); const c = el('canvas', { width: 1080, height: 1509 }); c.getContext('2d').drawImage(img, 0, 0); view(c, t); };
   document.querySelector('#deck').append(el('li', {}, b, el('span', { textContent: t })));
 }
+pageReady();

@@ -314,3 +314,4 @@ const legend = t => document.querySelectorAll('.looks legend').forEach(l => { l.
 async function wear(id) { document.body.classList.add('dressing'); legend(`Look (changing to ${LOOKS[id][0].toLowerCase()}…)`); await new Promise(r => setTimeout(r, 30)); if (!await table.setLook(id)) return; document.body.classList.remove('dressing'); legend('Look'); dress(id); remember({ look: id }); if (tags.length) placeTags(); }
 dress(first); table = await makeTable(canvas, first); T = table.T; showFan(); if (import.meta.env.DEV) window.debugTable = { T, game: () => g, table, waiting: () => !!ask && !ask.open, finish: m => ask?.finish(m) };
 $('#deal').disabled = false; $('#deal').textContent = 'Deal the cards';
+pageReady();

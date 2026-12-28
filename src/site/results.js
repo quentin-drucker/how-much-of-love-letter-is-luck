@@ -66,3 +66,4 @@ pick('#p-guard', 'guard', SIZES.map(n => [n, `${n} players`]), 2, n => {
   $('#c-guard').onpointermove = e => { const i = e.target.dataset?.i; tip.hidden = i == null; if (i != null) { tip.textContent = `Turn ${+i + 1}: ${[a[i] != null && `strong ${pct(a[i])}`, b[i] != null && `casual ${pct(b[i])}`].filter(Boolean).join(', ')}`; tip.style.left = `${Math.min(e.clientX, innerWidth - 230)}px`; tip.style.top = `${e.clientY}px`; } };
   $('#c-guard').onpointerleave = () => { tip.hidden = true; };
 });
+pageReady();
