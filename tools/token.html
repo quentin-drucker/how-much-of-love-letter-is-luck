@@ -1,0 +1,10 @@
+<!doctype html><meta charset="utf-8"><title>Token next to the photo</title>
+<style>body{margin:0;background:#2c2a28;display:flex}img,canvas{width:50vw;height:50vw;object-fit:cover}</style><img src="/references/tokens/token-2-context.png">
+<script type="module">
+import * as THREE from 'three'; import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js'; import { makeToken } from '/src/art/token.js';
+const side = new URLSearchParams(location.search).has('side'), px = innerWidth / 2, r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setPixelRatio(1); r.setSize(px, px); r.toneMapping = THREE.ACESFilmicToneMapping; r.shadowMap.enabled = true; document.body.append(r.domElement);
+const s = new THREE.Scene(); s.background = new THREE.Color('#cfc3a2'); s.environment = new THREE.PMREMGenerator(r).fromScene(new RoomEnvironment(), .04).texture; s.environmentIntensity = .45;
+const l = new THREE.DirectionalLight('#ffe0b8', 2.6); l.position.set(-.6, 6, -4); l.castShadow = true; l.shadow.radius = 6; s.add(l);
+const f = new THREE.Mesh(new THREE.PlaneGeometry(20, 20), new THREE.MeshStandardMaterial({ color: '#d9cba4', roughness: .9 })); f.rotation.x = -Math.PI / 2; f.receiveShadow = true; s.add(f, await makeToken());
+const c = new THREE.PerspectiveCamera(16, 1, .1, 100); side ? c.position.set(0, 4.5, 9) : c.position.set(0, 9, .9); c.lookAt(0, .5, 0); r.render(s, c); document.title = 'ready';
+</script>

@@ -1,0 +1,14 @@
+<!doctype html><meta charset="utf-8"><title>Recreated cards next to the photos</title>
+<style>body{margin:0;background:#2c2a28;color:#eee5d5;font:20px Georgia}#g{display:grid;grid-template-columns:repeat(var(--c,2),1fr);gap:12px;padding:12px}canvas,img{width:100%;display:block}</style>
+<div id="g"></div>
+<script type="module">
+// Development only. ?cards=1 or ?cards=0,1,2,r,b  (r = reference card, b = card back)
+import { face, reference, back } from '/src/art/cards.js';
+import { NAMES } from '/src/engine/game.js';
+const want = (new URLSearchParams(location.search).get('cards') ?? '1').split(',');
+document.body.style.setProperty('--c', Math.min(want.length, 5) * (want.length > 2 ? 1 : 2));
+const add = el => g.append(el), pic = f => { const i = new Image(); i.src = '/references/' + f; return i; };
+const list = []; for (const w of want) { const c = w === 'r' ? await reference() : w === 'b' ? await back() : await face(+w); list.push([pic(w === 'r' ? 'cards/reference-card.png' : w === 'b' ? 'flat/reference-card-back-with-tokens.png' : `cards/${w}-${NAMES[w].toLowerCase()}.png`), c]); }
+if (want.length <= 2) for (const [p, c] of list) { add(p); add(c); } else for (let i = 0; i < list.length; i += 5) { const row = list.slice(i, i + 5); while (row.length < 5) row.push([document.createElement('i'), document.createElement('i')]); row.forEach(x => add(x[0])); row.forEach(x => add(x[1])); }
+await Promise.all([...document.images].map(i => i.decode())); document.title = 'ready';
+</script>

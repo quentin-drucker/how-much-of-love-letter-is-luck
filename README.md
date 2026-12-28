@@ -3,7 +3,23 @@
 A playable digital version of the card game Love Letter (2019 edition, 21 cards, 2 to 6 players), and later a strategy
 analysis: how much of the game is luck, and how much is skill?
 
-**Status:** step 1 of 3 done, the reference photos are cleaned up. Next: rebuild the cards and tokens, then the game.
+**Status:** the rules engine, nine computer strategies plus a look-ahead player, the first simulations, and the rebuilt
+cards and token are done. The playable table is next.
+
+**First findings:** see [results/README.md](results/README.md). The plan behind them is in [experiments/README.md](experiments/README.md).
+
+## Running it
+
+```
+npm install
+npm test                          # rules, tricky cases, no leaked information
+node experiments/run.js           # all simulations, about 25 minutes, writes results/data.json
+node experiments/run.js 0.004     # quick trial of the same
+node experiments/tune.js          # evolves the strategy weights again
+npx vite                          # then open /tools/compare.html?cards=0,1,2,3,4,5,6,7,8,9,r,b or /tools/token.html
+```
+
+`src/engine/` holds the rules and players and knows nothing about the visuals. `src/art/` draws the cards and the 3D token.
 
 ## Where the artwork lives
 
@@ -17,18 +33,25 @@ on Quentin's computer, in this project's folder:
 | `references/flat/` | straightened and cropped, colors as photographed |
 | `references/cards/` | final cleaned cards, 1512 x 2112, rounded corners, transparent background |
 | `references/tokens/` | the four favor tokens, cut out |
-| `references/review/` | contact sheets, before and after |
+| `references/review/` | contact sheets, before and after, recreated cards next to the photos |
+| `public/art/` | the rebuilt artwork the game loads: frames, digits, card back, token design, one picture per character in `characters/` |
+
+To change the look, replace files in `public/art/`. Without them the cards still draw, plain, with their text.
 
 ## Rebuilding the cleaned images
 
 ```
 python -m venv .venv
-.venv/Scripts/python -m pip install opencv-python-headless numpy pillow
+.venv/Scripts/python -m pip install opencv-python-headless numpy pillow vtracer
 .venv/Scripts/python tools/find_edges.py    # finds the card edges in the photos
 .venv/Scripts/python tools/flatten.py       # straightens and crops
 .venv/Scripts/python tools/clean_cards.py   # evens out light and color across the set
 .venv/Scripts/python tools/crop_tokens.py   # cuts out the tokens
 .venv/Scripts/python tools/review_sheet.py  # contact sheets
+.venv/Scripts/python tools/build_frame.py   # frames, digits, card back, pictures
+.venv/Scripts/python tools/build_token.py   # the token's gold design
 ```
+
+Fonts: Pirata One and Cardo, both under the SIL Open Font License.
 
 Love Letter is a trademark of its publisher. This is a personal, noncommercial fan project with no affiliation.
