@@ -8,8 +8,8 @@ export function wake() {                       // browsers allow sound only afte
 }
 export function setSound(x) { on = x; if (out) out.gain.setTargetAtTime(on ? .5 : 0, ctx.currentTime, .02); }
 export async function sfx(name, pan = 0) {
-  if (!ctx || !on) return; const takes = bank[name], was = last[name] ?? { i: -1, t: -1 }, now = ctx.currentTime; if (now - was.t < .07) return;
+  if (!ctx || !on) return; const takes = bank[name], was = last[name] ?? { i: -1, t: -100 }, now = performance.now(); if (now - was.t < 70) return;
   let i = Math.floor(Math.random() * takes.length); if (i === was.i && takes.length > 1) i = (i + 1) % takes.length; last[name] = { i, t: now };
-  const data = await takes[i]; if (!data || ctx.currentTime - now > .3) return;      // too late to match the picture
+  const data = await takes[i]; if (!data || performance.now() - now > 300) return;      // too late to match the picture
   const s = ctx.createBufferSource(), p = ctx.createStereoPanner(); s.buffer = data; s.playbackRate.value = name === 'token' ? 1 : .96 + Math.random() * .08; p.pan.value = Math.max(-.7, Math.min(.7, pan)); s.connect(p).connect(out); s.start(ctx.currentTime);
 }
