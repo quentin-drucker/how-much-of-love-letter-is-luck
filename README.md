@@ -18,7 +18,7 @@ A single round is mostly the deal. Over a whole game skill adds up, more so at a
 
 ## What is on the site
 
-- **Play** against one to five rivals, casual to sharp, on a 3D table. Drag or flick a card onto the table, or lift it with `1` or `2` and press `Enter`, then choose how to use it. `P` pauses, `−` and `+` change the speed, `F` fills the screen. **Advice** shows your chance to win with each move, using only what you could know.
+- **Play** against one to five rivals, casual to sharp, on a 3D table. Drag or flick a card onto the table, or lift it with `1` or `2` and press `Enter`, then choose how to use it. `P` pauses, `−` and `+` change the speed, `F` fills the screen. **Advice** ranks your best moves by your chance to win, using only what you could know, and can play one for you.
 - **Watch** any mix of ten strategies with open hands, and see every player's chances change. Pause, or step one move at a time.
 - **Assess a real game:** enter the cards in front of you and get the best moves for that position.
 - **Looks:** paper theater (the default, with cards in real layers), block print, stained glass, embroidery, and photographs of a real deck.

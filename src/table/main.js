@@ -136,7 +136,12 @@ async function counsel() {
   const hands = [el('h2', { textContent: 'What they may hold' }), el('p', { textContent: 'By counting the cards you have seen.' }), likely], moves = mine ? g.legalMoves() : [];
   if (!mine) return box.replaceChildren(...hands);
   const a = advise(v, moves, guess), list = el('ol'), note = el('p', { textContent: 'Thinking…' }); box.replaceChildren(el('h2', { textContent: 'Your best moves' }), note, list, ...hands);
-  for (let k = 0; k < 10; k++) { await new Promise(r => setTimeout(r)); if (id !== thinking) return; const best = a.run(200); list.replaceChildren(...best.slice(0, 4).map(o => chance(describe(o.move, v.phase === CHANCELLOR, names), o.win))); note.textContent = `Your chance to win the round, over ${a.deals.toLocaleString('en-US')} imagined deals.`; }
+  for (let k = 0; k < 10; k++) { await new Promise(r => setTimeout(r)); if (id !== thinking) return; const best = a.run(200); list.replaceChildren(...best.slice(0, 4).map((o, i) => {
+    const text = describe(o.move, v.phase === CHANCELLOR, names), li = chance(text, o.win);       // labels and buttons wait until the order has settled
+    const rank = !i ? 'Best move' : best[0].value - o.value < .03 && Math.abs(best[0].win - o.win) < .03 ? 'About as good' : '';       // 3 points: about the noise of 2,000 deals
+    if (k === 9 && rank) li.firstChild.prepend(el('b', { textContent: rank }));
+    li.append(el('button', { type: 'button', className: 'do', textContent: v.phase === CHANCELLOR ? 'Do it' : 'Play', ariaLabel: `Play this: ${text}`, disabled: k < 9, onclick: () => { if (id !== thinking || !ask) return; list.querySelectorAll('button').forEach(b => { b.disabled = true; }); ask.finish(o.move); } })); return li;
+  })); note.textContent = `Best first, with your chance to win the round over ${a.deals.toLocaleString('en-US')} imagined deals. The order also counts the Spy’s extra token.`; }
 }
 
 // ---- the player's own move: lift a card, put it on the table, then say how to use it
@@ -186,7 +191,7 @@ function choose() {
       };
       if (target != null && v !== 1) return go(); draw();
     };
-    ask = { put: use, can: c => playable.has(c.value), refuse: forced ? `You hold the ${NAMES[royal.value]}, so you must play the Countess.` : '', prompt: forced ? 'You must play the Countess' : sign ? 'Drag a card here, or press 1 or 2' : 'Drag a card here' }; drawHand();
+    ask = { finish, put: use, can: c => playable.has(c.value), refuse: forced ? `You hold the ${NAMES[royal.value]}, so you must play the Countess.` : '', prompt: forced ? 'You must play the Countess' : sign ? 'Drag a card here, or press 1 or 2' : 'Drag a card here' }; drawHand();
   });
 }
 function keepOne(moves, finish) {
@@ -196,7 +201,7 @@ function keepOne(moves, finish) {
     if (ms.length === 1) { const b = press(`Keep the ${NAMES[c.value]}`); b.append(' ', keycap('Enter')); b.onclick = () => finish(ms[0]); return popup(c, `Keep the ${NAMES[c.value]}`, [el('p', { textContent: `The other${hand.length > 2 ? 's go' : ' goes'} to the bottom of the deck.` }), b], keys, b); }
     popup(c, `Keep the ${NAMES[c.value]}`, [el('p', { textContent: 'The others go to the bottom of the deck. Which one goes at the very bottom?' }), el('div', { className: 'choices' }, ...ms.map((m, i) => { keys[i + 1] = () => finish(m); return act(`The ${NAMES[m >> 8 & 15]}`, i + 1, keys[i + 1]); }))], keys);
   };
-  ask = { keep: true, put: use, can: () => true, prompt: sign ? `Keep one: drag it here, or press 1${hand.length > 2 ? ', 2 or 3' : ' or 2'}` : 'Keep one: drag it here' }; drawHand();
+  ask = { finish, keep: true, put: use, can: () => true, prompt: sign ? `Keep one: drag it here, or press 1${hand.length > 2 ? ', 2 or 3' : ' or 2'}` : 'Keep one: drag it here' }; drawHand();
 }
 const press = (text, className = 'wax') => el('button', { type: 'button', className, textContent: text });
 function summary(over) {
