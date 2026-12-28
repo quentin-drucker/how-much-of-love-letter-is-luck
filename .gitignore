@@ -15,3 +15,6 @@ __pycache__/
 .playwright-cli/
 .DS_Store
 results/smoke.json
+
+# Source recordings and full-quality sounds: tools/sounds.py makes them. The game loads the small copies in public/sounds.
+/sounds/

@@ -92,3 +92,4 @@ select { font: inherit; font-size: 17.5px; color: var(--ink); background: #fffaf
   .rival { grid-template-columns: 1fr 1fr; } .rival h3, .rival label:first-of-type { grid-column: auto; } .rival .check, .rival .check:nth-of-type(4) { grid-column: 1 / -1; } .bars { gap: 9px 10px; font-size: 17px; } #deck { grid-template-columns: 1fr 1fr; } .go > * { width: 100%; text-align: center; }
 }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } html { scroll-behavior: auto; } }
+#trailer { display: block; width: 100%; height: auto; margin-top: 22px; border-radius: 2px 22px 2px 22px; box-shadow: 0 14px 34px rgb(6 10 40 / .4); }

@@ -1,5 +1,6 @@
 // One game at the table: asks the engine, shows what happened, asks the player.
 import { setCursor, burst } from '../art/cursor.js';
+import { wake, setSound, sfx } from './sound.js';
 import './style.css';
 import { Game, NAMES, TOKENS_TO_WIN, NOBODY, PLAY, CHANCELLOR, GAME_OVER, ROUND_OVER, redact, rng, move } from '../engine/game.js';
 import { PLAYERS, thinker, belief } from '../engine/players.js';
@@ -69,51 +70,53 @@ const take = (p, value) => {                   // which card leaves a hand: ours
 };
 const busy = on => $('#labels').classList.toggle('busy', on);     // a card held up covers the middle
 const hide = c => { c.up = false; };
+// A sound at a player's side of the table, `ms` of game time from now. Silent while a round is being skipped.
+const noise = (name, p, ms = 0) => { if (hurry) return; const go = () => sfx(name, p == null ? 0 : (table.labelAt(p)[0] / innerWidth - .5) * 1.3); if (ms) table.wait(ms).then(go); else go(); };
 const show = {
   async deal(e) {
     $('#history ol').append(el('li', { className: 'round', textContent: `Round ${g.round}` }));
     const keep = T.seats.map(s => s.tokens); T.stage = T.selected = null; T.deck = [...table.cards]; T.aside = null; T.faceUp = [];
-    for (const c of table.cards) c.up = false; T.seats.forEach((s, p) => Object.assign(s, { hand: [], discard: [], out: false, tokens: keep[p] })); shown.shield.fill(0); shown.turn = -1; table.light(-1); updateTags();
+    for (const c of table.cards) c.up = false; T.seats.forEach((s, p) => Object.assign(s, { hand: [], discard: [], out: false, tokens: keep[p] })); shown.shield.fill(0); shown.turn = -1; table.light(-1); updateTags(); noise('riffle');
     await table.arrange(520); for (const c of table.cards) table.see(c, null);
     T.aside = fromDeck(); await table.arrange(300);
     for (const v of e.faceUp) { const c = fromDeck(); table.see(c, v); c.up = true; T.faceUp.push(c); await table.arrange(240); }
     say(`Round ${g.round}. ${tells(e)}`, false); $('#history ol').append(el('li', { textContent: tells(e) }));
   },
-  async hand(e) { const c = fromDeck(); if (sees(e.player)) { table.see(c, e.secret); c.up = true; } seat(e.player).hand.push(c); await table.arrange(280); },
+  async hand(e) { const c = fromDeck(); noise('deal', e.player); if (sees(e.player)) { table.see(c, e.secret); c.up = true; } seat(e.player).hand.push(c); await table.arrange(280); },
   async draw(e) {
     const p = e.player; shown.turn = p; shown.shield[p] = 0; table.light(p); updateTags();
-    const c = fromDeck(); if (sees(p)) { table.see(c, e.secret); c.up = true; } seat(p).hand.push(c); updateTags(); await table.arrange(420); if (p) await table.wait(250);
+    const c = fromDeck(); noise('deal', p); if (sees(p)) { table.see(c, e.secret); c.up = true; } seat(p).hand.push(c); updateTags(); await table.arrange(420); if (p) await table.wait(250);
   },
   async play(e) {
-    const p = e.player, c = take(p, e.card); T.selected = null; T.stage = { card: c }; busy(true); const text = tells(e); say(text);
+    const p = e.player, c = take(p, e.card); T.selected = null; T.stage = { card: c }; busy(true); const text = tells(e); say(text); if (p) noise('slide', p);
     await table.arrange(430); if (e.target != null && e.target !== p) table.thread(p, e.target);
-    await table.wait(p || watching ? 700 + readTime(text) : 500); T.stage = null; busy(false); seat(p).discard.push(c); if (e.card === 4) shown.shield[p] = 1; updateTags(); await table.arrange(420);
+    await table.wait(p || watching ? 700 + readTime(text) : 500); T.stage = null; busy(false); seat(p).discard.push(c); if (e.card === 4) shown.shield[p] = 1; updateTags(); noise('place', p, 250); await table.arrange(420);
   },
   async guess(e) { await tellIt(e, 250); table.unthread(); },
   async peek(e) { await reveal(e, e.target, e.secret, 700); },
   async compare(e) { await reveal(e, e.player === ME ? e.target : e.player, e.secret?.[e.player === ME ? 1 : 0], 900); },
   async trade(e) {
-    const a = seat(e.player).hand, b = seat(e.target).hand, x = a[0], y = b[0]; a[0] = y; b[0] = x; if (watching) { await table.arrange(620); await tellIt(e, 300); return table.unthread(); } hide(x); hide(y); await table.arrange(620); table.see(x, null); table.see(y, null);
+    noise('slide', e.player);     const a = seat(e.player).hand, b = seat(e.target).hand, x = a[0], y = b[0]; a[0] = y; b[0] = x; if (watching) { await table.arrange(620); await tellIt(e, 300); return table.unthread(); } hide(x); hide(y); await table.arrange(620); table.see(x, null); table.see(y, null);
     if (e.secret) { const mine = seat(ME).hand[0]; table.see(mine, e.secret[e.player === ME ? 0 : 1]); mine.up = true; table.arrange(380); } await tellIt(e, 300); table.unthread();
   },
-  async discard(e) { const c = take(e.player, e.card); seat(e.player).discard.push(c); table.arrange(480); await tellIt(e); table.unthread(); },
-  async redraw(e) { const c = e.from === 'deck' ? fromDeck() : T.aside; if (e.from !== 'deck') T.aside = null; if (sees(e.player)) { table.see(c, e.secret); c.up = true; } seat(e.player).hand.push(c); table.arrange(420); await tellIt(e); },
-  async out(e) { const p = e.player, s = seat(p); if (e.card != null) s.discard.push(take(p, e.card)); s.out = true; shown.shield[p] = 0; updateTags(); table.arrange(520); await tellIt(e, 300); table.unthread(); },
-  async options(e) { for (let i = 0; i < e.count; i++) { const c = fromDeck(); if (sees(e.player)) { table.see(c, e.secret[i + 1]); c.up = true; } seat(e.player).hand.push(c); await table.arrange(300); } if (e.player) await tellIt(e); else say(tells(e)); },
+  async discard(e) { const c = take(e.player, e.card); seat(e.player).discard.push(c); noise('place', e.player, 300); table.arrange(480); await tellIt(e); table.unthread(); },
+  async redraw(e) { const c = e.from === 'deck' ? fromDeck() : T.aside; if (e.from !== 'deck') T.aside = null; noise('deal', e.player); if (sees(e.player)) { table.see(c, e.secret); c.up = true; } seat(e.player).hand.push(c); table.arrange(420); await tellIt(e); },
+  async out(e) { const p = e.player, s = seat(p); if (e.card != null) s.discard.push(take(p, e.card)); s.out = true; noise('stamp', p, 330); shown.shield[p] = 0; updateTags(); table.arrange(520); await tellIt(e, 300); table.unthread(); },
+  async options(e) { for (let i = 0; i < e.count; i++) { const c = fromDeck(); noise('deal', e.player); if (sees(e.player)) { table.see(c, e.secret[i + 1]); c.up = true; } seat(e.player).hand.push(c); await table.arrange(300); } if (e.player) await tellIt(e); else say(tells(e)); },
   async return(e) {
     const h = seat(e.player).hand, gone = e.secret ? e.secret.back.map(v => h.splice(h.findLastIndex(c => c.value === v), 1)[0]) : h.splice(1, e.count);
-    for (const c of gone) { hide(c); T.deck.push(c); } T.selected = null; await table.arrange(520); for (const c of gone) table.see(c, null); await tellIt(e);
+    for (const c of gone) { hide(c); T.deck.push(c); } T.selected = null; noise('slide', e.player); await table.arrange(520); for (const c of gone) table.see(c, null); await tellIt(e);
   },
   async fizzle(e) { await tellIt(e); },
   async roundEnd(e) {
     chances = [];
     table.unthread(); shown.turn = -1; table.light(-1); hurry = false; pace(); updateTags();
     if (e.hands) { e.hands.forEach((v, p) => { if (v >= 0) { const c = seat(p).hand[0]; table.see(c, v); c.up = true; } }); say('The deck has run out. Everyone shows their card.'); await table.arrange(600); await table.wait(1100); }
-    say(tells(e)); await Promise.all(e.winners.map((p, i) => table.dropToken(p, i * 160))); for (const p of e.winners) shown.tokens[p]++; updateTags(); await table.wait(700);
-    if (e.spyBonus >= 0) { const s = { type: 'spyBonus', player: e.spyBonus }; say(tells(s)); await table.dropToken(e.spyBonus); shown.tokens[e.spyBonus]++; updateTags(); await table.wait(900); }
+    say(tells(e)); await Promise.all(e.winners.map((p, i) => { noise('token', p, 377 + i * 160); return table.dropToken(p, i * 160); })); for (const p of e.winners) shown.tokens[p]++; updateTags(); await table.wait(700);
+    if (e.spyBonus >= 0) { const s = { type: 'spyBonus', player: e.spyBonus }; say(tells(s)); noise('token', e.spyBonus, 377); await table.dropToken(e.spyBonus); shown.tokens[e.spyBonus]++; updateTags(); await table.wait(900); }
     last = e;
   },
-  async gameEnd(e) { say(tells(e)); await table.wait(300); },
+  async gameEnd(e) { say(tells(e)); noise('letter'); await table.wait(300); },
 };
 let last = null;
 // Someone's card is shown. If we may see it, it comes up to us; otherwise only the sentence tells.
@@ -159,7 +162,7 @@ function placeHand() {
   const k = $('#hand').children; [...k].forEach((b, i) => { const [x, y] = table.handAt(i, k.length); b.style.transform = `translate(${x}px, ${y + 5}px) translateX(-50%)`; });
   const h = $('#hint'), [x, y] = table.hintAt(); h.style.transform = `translate(${x}px, ${y}px) translate(${table.isPortrait() ? '-100%' : '-50%'}, -50%)`;
 }
-function lift(c) { if (!ask || ask.open) return; if (!ask.can(c)) return say(ask.refuse, false); T.selected = T.selected === c ? null : c; table.arrange(200, true); drawHand(); }
+function lift(c) { if (!ask || ask.open) return; if (!ask.can(c)) return say(ask.refuse, false); T.selected = T.selected === c ? null : c; wake(); sfx('slide'); table.arrange(200, true); drawHand(); }
 function put(c, onto) { if (!ask || ask.open) return; if (!ask.can(c)) { table.arrange(260, true); return say(ask.refuse, false); } T.selected = c; ask.put(c, onto); }
 // The popup beside the card. choices answer to their keys; closing it takes the card back.
 function popup(c, title, kids, keys, main) {
@@ -218,7 +221,7 @@ function summary(over) {
 
 // ---- the game
 async function play(n, skill, seats) {
-  table.halt(); watching = !!seats; styles = seats ?? []; step = false; setPaused(false); $('#tempo').hidden = false; chances = [];
+  wake();   table.halt(); watching = !!seats; styles = seats ?? []; step = false; setPaused(false); $('#tempo').hidden = false; chances = [];
   const id = ++session, seed = query.has('seed') ? +query.get('seed') : crypto.getRandomValues(new Uint32Array(1))[0];
   g = new Game(n, seed); names = (watching ? [HOST, ...CAST.slice(1)] : CAST).slice(0, n); random = rng(seed ^ 0x5bd1e995); bots = names.map((_, p) => watching ? styles[p] === 'sharp' ? thinker(1000) : PLAYERS[styles[p]] : p ? SKILL[skill][2](p) : null); events = []; last = null; hurry = false; ask = null; $('#hand').replaceChildren(); $('#hint').hidden = true;
   g.onEvent = e => events.push(watching ? e : redact(e, ME)); Object.assign(shown, { tokens: Array(n).fill(0), shield: Array(n).fill(0), turn: -1 });
@@ -243,6 +246,8 @@ function setPaused(on) { paused = on; table.setHeld(on); $('#b-pause').replaceCh
 function setSpeed(i) { i = Math.max(0, Math.min(SPEEDS.length - 1, i)); speed = SPEEDS[i]; $('#speed').value = i; $('#speed').ariaValueText = $('#tempo output').textContent = `${speed}×`; remember({ speed }); if (table) pace(); }
 $('#speed').oninput = e => setSpeed(+e.target.value); setSpeed(SPEEDS.indexOf(speed));
 $('#b-pause').onclick = () => setPaused(!paused); $('#b-step').onclick = () => { step = true; setPaused(false); };
+const showSound = on => { setSound(on); $('#b-sound').ariaPressed = String(on); $('#b-sound').title = `Sound ${on ? 'on' : 'off'} (M)`; };
+$('#b-sound').onclick = () => { const on = $('#b-sound').ariaPressed !== 'true'; remember({ sound: on }); showSound(on); }; showSound(saved.sound ?? true);
 const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
 document.querySelectorAll('.full').forEach(b => { b.hidden = !document.fullscreenEnabled; b.title = 'F, and Esc to leave'; b.onclick = full; });
 document.addEventListener('fullscreenchange', () => document.querySelectorAll('.full').forEach(b => { b.lastChild.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; b.ariaPressed = String(!!document.fullscreenElement); }));
@@ -279,7 +284,7 @@ canvas.addEventListener('pointermove', e => {
   if (!table) return; table.tilt(e.clientX, e.clientY);
   if (grip && e.pointerId === grip.id) {
     if (!T.drag && Math.hypot(e.clientX - grip.x, e.clientY - grip.y) < 7) return; const dt = Math.max(1, e.timeStamp - grip.at);
-    if (!T.drag) { dragged = true; T.hover = null; T.drag = grip.c; document.body.classList.add('dragging'); canvas.style.cursor = ''; }
+    if (!T.drag) { dragged = true; T.hover = null; T.drag = grip.c; sfx('slide'); document.body.classList.add('dragging'); canvas.style.cursor = ''; }
     grip.vx = grip.vx * .5 + (e.clientX - grip.px) / dt * .5; grip.vy = grip.vy * .5 + (e.clientY - grip.py) / dt * .5; Object.assign(grip, { px: e.clientX, py: e.clientY, at: e.timeStamp }); return table.hold(grip.c, e.clientX, e.clientY, grip.vx);
   }
   if (e.pointerType === 'touch') return; const c = table.at(e.clientX, e.clientY), mine = mineAt(e);
@@ -290,6 +295,7 @@ addEventListener('keydown', e => {
   if (e.ctrlKey || e.metaKey || e.altKey || !table || $('#viewer').open || e.target.matches('select')) return; const k = e.key.toLowerCase(), on = document.activeElement, onButton = on?.matches('button, summary, a, input') && !on.closest('#hand');
   if (k === 'f' && document.fullscreenEnabled) return full(); if (!$('#start').hidden) return;
   if (k === 'p' || k === ' ' && !onButton && !on?.closest('#hand')) { e.preventDefault(); return setPaused(!paused); }
+  if (k === 'm') return $('#b-sound').click();
   if ('+=-_'.includes(k)) return setSpeed(SPEEDS.indexOf(speed) + ('+='.includes(k) ? 1 : -1));
   if (!ask) return;
   if (ask.open) { if (k === 'escape' || k === 'backspace') { e.preventDefault(); return back(); } if (k === 'enter' && !onButton) { e.preventDefault(); return ask.main?.click(); } return ask.open[k]?.(); }
@@ -306,5 +312,5 @@ addEventListener('pointerdown', e => { if (!e.button) burst(document.body.datase
 const dress = id => { document.body.dataset.look = id; setCursor(id); document.querySelectorAll(`.looks input[value=${id}]`).forEach(r => { r.checked = true; }); };
 const legend = t => document.querySelectorAll('.looks legend').forEach(l => { l.textContent = t; });
 async function wear(id) { document.body.classList.add('dressing'); legend(`Look (changing to ${LOOKS[id][0].toLowerCase()}…)`); await new Promise(r => setTimeout(r, 30)); if (!await table.setLook(id)) return; document.body.classList.remove('dressing'); legend('Look'); dress(id); remember({ look: id }); if (tags.length) placeTags(); }
-dress(first); table = await makeTable(canvas, first); T = table.T; showFan(); if (import.meta.env.DEV) window.debugTable = { T, game: () => g, table };
+dress(first); table = await makeTable(canvas, first); T = table.T; showFan(); if (import.meta.env.DEV) window.debugTable = { T, game: () => g, table, waiting: () => !!ask && !ask.open, finish: m => ask?.finish(m) };
 $('#deal').disabled = false; $('#deal').textContent = 'Deal the cards';
