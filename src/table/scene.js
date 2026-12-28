@@ -2,7 +2,8 @@
 // A card's value is null until the player at this screen may see it, so nothing hidden is ever in the scene.
 import * as THREE from 'three';
 import { RoomEnvironment } from 'three/addons/environments/RoomEnvironment.js';
-import { face, back, reference } from '../art/cards.js';
+import { loadLook } from '../art/index.js';
+import { ground, groundOf, SETTING } from './grounds.js';
 import { makeToken, TOKEN } from '../art/token.js';
 
 const CW = 6.3, CH = 8.8, THICK = .05, FOV = 26, PITCH = 50 * Math.PI / 180;  // centimeters
@@ -12,28 +13,54 @@ const TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0),
 const spin = a => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a);
 const wobble = (i, k) => (Math.sin(i * 12.9898 + k * 78.233) * 43758.5453 % 1) * .035;    // hand-laid, but always the same
 
-export async function makeTable(canvas) {
+export async function makeTable(canvas, look) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true }); renderer.setPixelRatio(Math.min(2, devicePixelRatio));
   renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFShadowMap;
-  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 5, 600); scene.background = new THREE.Color('#0d2524');
-  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture; scene.environmentIntensity = .4;
-  scene.add(new THREE.AmbientLight('#fff6ea', 1.25));
-  const lamp = new THREE.DirectionalLight('#ffedd2', 1.9); lamp.position.set(-30, 52, 12); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.radius = 5; lamp.shadow.bias = -.0004; lamp.shadow.normalBias = .05;
+  const scene = new THREE.Scene(), camera = new THREE.PerspectiveCamera(FOV, 1, 5, 600); scene.background = new THREE.Color();
+  scene.environment = new THREE.PMREMGenerator(renderer).fromScene(new RoomEnvironment(), .04).texture;
+  const air = new THREE.AmbientLight(); scene.add(air);
+  const lamp = new THREE.DirectionalLight(); lamp.position.set(-30, 52, 12); lamp.castShadow = true; lamp.shadow.mapSize.set(2048, 2048); lamp.shadow.radius = 5; lamp.shadow.bias = -.0004; lamp.shadow.normalBias = .05;
   Object.assign(lamp.shadow.camera, { left: -60, right: 60, top: 60, bottom: -60, near: 5, far: 140 }); scene.add(lamp);
-  scene.add(cloth(renderer), shade());
 
-  const tex = c => { const s = document.createElement('canvas'); s.width = 1024; s.height = 1430; const g = s.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, 1024, 1430); const t = new THREE.CanvasTexture(s); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; };
-  const art = await Promise.all([...Array(10).keys()].map(face)), [backArt, guide, token] = await Promise.all([back(), reference(), makeToken()]);
-  const paint = c => new THREE.MeshStandardMaterial({ map: tex(c), roughness: 1, envMapIntensity: .12 });
-  const faces = art.map(paint), backMat = paint(backArt), blank = new THREE.MeshStandardMaterial({ color: '#d9c79b' }), edge = new THREE.MeshStandardMaterial({ color: '#eadfc4', roughness: .8 });
-  const [slab, sheet] = cardShapes();
-
+  const tex = c => { let s = c; if (c.width > 1100) { s = document.createElement('canvas'); s.width = 1024; s.height = Math.round(1024 * c.height / c.width); const g = s.getContext('2d'); g.imageSmoothingQuality = 'high'; g.drawImage(c, 0, 0, s.width, s.height); } const t = new THREE.CanvasTexture(s); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 16; return t; };
+  const blank = new THREE.MeshStandardMaterial({ color: '#d9c79b' }), edge = new THREE.MeshStandardMaterial({ roughness: .8 }), [slab, sheet] = cardShapes();
   const cards = Array.from({ length: 21 }, (_, id) => {
-    const o = new THREE.Group(), f = new THREE.Mesh(sheet, blank), b = new THREE.Mesh(sheet, backMat), s = new THREE.Mesh(slab, edge);
+    const o = new THREE.Group(), body = new THREE.Group(), f = new THREE.Mesh(sheet, blank), b = new THREE.Mesh(sheet, blank), s = new THREE.Mesh(slab, edge);
     f.position.z = THICK / 2 + .004; b.position.z = -THICK / 2 - .004; b.quaternion.copy(TURN); s.castShadow = true; for (const m of [f, b, s]) m.receiveShadow = true;
-    o.add(f, b, s); scene.add(o); const c = { id, o, value: null, up: false, tween: null }; f.userData.card = b.userData.card = s.userData.card = c; c.front = f; return c;
+    body.add(f, b, s); o.add(body); scene.add(o); const c = { id, o, body, slab: s, value: null, up: false, tween: null, near: 0, pop: null }; f.userData.card = b.userData.card = s.userData.card = c; c.front = f; c.rear = b; return c;
   });
-  const see = (c, v) => { c.value = v; c.front.material = v == null ? blank : faces[v]; };
+
+  // The look: how everything on the table is made. It can change at any moment of a game.
+  let art = null, faces = [], token = null, floor = null, size = '', wanted = null; const parts = new Map();
+  const drop = m => { m.map?.dispose(); m.dispose(); };
+  async function setLook(id) {
+    wanted = id; const next = await loadLook(id), piece = await makeToken(next.token); if (wanted !== id) return false;      // a later choice won
+    const paint = c => { const map = tex(c), g = next.glow; return new THREE.MeshStandardMaterial({ map, roughness: g ? .3 : 1, envMapIntensity: .12, ...(g ? { emissive: '#ffffff', emissiveMap: map, emissiveIntensity: .78 } : {}) }); };
+    for (const c of cards) flatten(c); for (const p of parts.values()) for (const l of p) { drop(l.material); l.geometry.dispose(); } parts.clear(); faces.forEach(drop); if (art) drop(cards[0].rear.material);
+    art = next; faces = art.faces.map(paint); const back = paint(art.back); edge.color.set(art.edge); for (const c of cards) { c.rear.material = back; see(c, c.value); }
+    token = piece; T.seats.forEach(s => { s.tokens = s.tokens.map(t => { const n = token.clone(); n.position.copy(t.position); n.rotation.copy(t.rotation); n.visible = t.visible; scene.remove(t); scene.add(n); return n; }); });
+    const S = SETTING[groundOf(id)]; scene.background.set(S.bg); scene.environmentIntensity = S.env; lamp.color.set(S.sun[0]); lamp.intensity = S.sun[1]; air.color.set(S.air[0]); air.intensity = S.air[1]; glow.material.color.set(S.glow); cordMat.color.set(S.cord[0]); cordMat.emissive.set(S.cord[1]);
+    size = ''; lay(); dirty = true; return true;
+  }
+  function lay() {                             // the cloth, sized to the places on it
+    if (!art) return; const s = portrait ? { w: 58, h: 82, mid: 13 } : { w: 86, h: 50, mid: 0 }, key = `${art.id} ${portrait}`; if (key === size) return; size = key;
+    if (floor) { scene.remove(floor); floor.traverse(m => { m.geometry?.dispose(); if (m.material) drop(m.material); }); } floor = ground(groundOf(art.id), renderer, s, art.faces[1]); scene.add(floor);
+  }
+  // A paper card held up to the player opens into its layers; lying on the table it folds flat again
+  function layersOf(v) {
+    if (!parts.has(v)) parts.set(v, art.layers(v).map(({ canvas: c, x, y, z }, i) => { const geometry = new THREE.PlaneGeometry(c.width / 1000 * CW, c.height / 1397 * CH); geometry.translate((x + c.width / 2 - 500) / 1000 * CW, (698.5 - y - c.height / 2) / 1397 * CH, 0); return { z, geometry, material: new THREE.MeshStandardMaterial({ map: tex(c), roughness: 1, envMapIntensity: .12, transparent: true, depthWrite: false }), order: i }; }));
+    return parts.get(v);
+  }
+  function flatten(c) { if (c.pop) { c.body.remove(c.pop); c.pop = null; } }
+  function raise(c) {
+    if (!art?.layers || c.value == null || c.near < .01 || T.show) return flatten(c); const L = layersOf(c.value);
+    if (c.pop?.userData.value !== c.value) { flatten(c); c.pop = new THREE.Group(); c.pop.userData.value = c.value; for (const l of L) c.pop.add(new THREE.Mesh(l.geometry, l.material)); c.body.add(c.pop); }
+    c.pop.children.forEach((m, i) => { m.position.z = THICK / 2 + .008 + i * .002 + L[i].z * c.near; });
+  }
+  const see = (c, v) => { c.value = v; c.front.material = v == null ? blank : faces[v]; raise(c); };
+  // Cards held up lean a little toward the pointer
+  const lean = { x: 0, y: 0, tx: 0, ty: 0 }, tilt = (px, py) => { if (!calm) { lean.tx = px / vw * 2 - 1; lean.ty = py / vh * 2 - 1; } };
+  const sway = c => c.body.rotation.set(lean.y * .16 * c.near, lean.x * .26 * c.near, 0);
 
   // What lies where. Everything on screen follows from this.
   const T = { n: 2, deck: [...cards], aside: null, faceUp: [], seats: [], stage: null, selected: null, hover: null, show: true };
@@ -66,30 +93,30 @@ export async function makeTable(canvas) {
       if ((i = s.discard.indexOf(c)) >= 0) { const k = s.discard.length, left = p ? x - 1.2 : x - 6, room = p ? 9.2 : 15; return flat(left + i * Math.min(2.75, room / Math.max(1, k - 1)), z, .01 + i * .066, true, wobble(c.id, 3)); }
       if ((i = s.hand.indexOf(c)) >= 0) {
         if (p) return flat(x - 8.6 + i * (s.hand.length > 2 ? 1.2 : 2.2), z, .02 + i * .07, c.up, wobble(c.id, 4) + (i ? -.05 : .03));
-        const h = handPx(), w = h * CW / CH, k = s.hand.length, sel = T.selected === c, tall = sel ? portrait ? h * 1.1 : Math.min(vh * .5, vw * .8) : h * (T.hover === c ? 1.06 : 1);
+        const k = s.hand.length, h = portrait && k > 2 ? Math.min(handPx(), (vw - 20) / 3.15 * CH / CW) : handPx(), w = h * CW / CH, sel = T.selected === c, tall = sel ? portrait ? h * 1.1 : Math.min(vh * .5, vw * .8) : h * (T.hover === c ? 1.06 : 1);
         const low = vh - insets.panel - (portrait ? 8 : 22);
-        return facing(vw / 2 + (i - (k - 1) / 2) * w * (k > 2 && portrait ? .8 : 1.05), low - tall / 2, tall, sel ? 0 : -(i - (k - 1) / 2) * .05, c.up);
+        return facing(vw / 2 + (i - (k - 1) / 2) * w * 1.05, low - tall / 2, tall, sel ? 0 : -(i - (k - 1) / 2) * .05, c.up);
       }
     }
     return flat(0, 60, 0, false);
   }
   const deckX = () => T.n === 2 ? (portrait ? -9.5 : -15) : -3.7;
-  const tokenPlace = (p, i) => { const [x, z] = spot(p); return p ? new THREE.Vector3(x - 10.6 + i * 2.15, 0, z + 6) : new THREE.Vector3(x - 11.4 - (i % 3) * 2.2, 0, z - 2.2 + Math.floor(i / 3) * 2.3); };
+  const tokenPlace = (p, i) => { const [x, z] = spot(p); return p ? new THREE.Vector3(x - 10.6 + i * 2.15, 0, z + 6) : new THREE.Vector3(x - 11.4 - (i % 3) * 2.2, 0, z - .9 + Math.floor(i / 3) * 2.3); };
 
   // Motion
   const live = new Set(); let dirty = true, pace = 1;
   const run = (ms, step) => new Promise(done => { const t = { step, ms: Math.max(1, ms * pace), at: null, end: () => { live.delete(t); done(); } }; live.add(t); });
   const ease = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
   function fly(c, ms, wait = 0) {
-    const to = place(c), from = { pos: c.o.position.clone(), quat: c.o.quaternion.clone() };
+    const to = place(c), from = { pos: c.o.position.clone(), quat: c.o.quaternion.clone(), near: c.near }, near = +(!!to.near && !T.show);
     const far = from.pos.distanceTo(to.pos), turn = from.quat.angleTo(to.quat);
     if (c.to && c.to.pos.distanceTo(to.pos) < .01 && c.to.quat.angleTo(to.quat) < .01) return c.moving;
     c.to = to; if (c.tween) c.tween.stop(); const lift = calm || to.near ? 0 : Math.min(9, far * .16) + (turn > 1 ? 4.5 : 0); let stopped = false;
     c.tween = { stop: () => { stopped = true; } };
-    const mine = c.tween, total = ms + wait; c.o.children[2].castShadow = !to.near;
+    const mine = c.tween, total = ms + wait; c.slab.castShadow = !to.near;
     return c.moving = run(total, t => {
       if (stopped) return true; const k = ease(Math.max(0, Math.min(1, (t * total - wait) / Math.max(1, ms))));
-      c.o.position.lerpVectors(from.pos, to.pos, k); c.o.position.y += Math.sin(k * Math.PI) * lift; c.o.quaternion.slerpQuaternions(from.quat, to.quat, k);
+      c.o.position.lerpVectors(from.pos, to.pos, k); c.o.position.y += Math.sin(k * Math.PI) * lift; c.o.quaternion.slerpQuaternions(from.quat, to.quat, k); c.near = from.near + (near - from.near) * k; raise(c); sway(c);
       if (t >= 1 && c.tween === mine) c.tween = null;
     });
   }
@@ -111,8 +138,8 @@ export async function makeTable(canvas) {
   // Forget everything under way: whatever was waiting on it never resumes
   function halt() { live.clear(); for (const c of cards) { c.tween = null; c.to = null; } unthread(); }
 
-  // A gold thread from the player to the one they chose
-  let cord = null; const cordMat = new THREE.MeshStandardMaterial({ color: '#f1c768', emissive: '#a8751f', emissiveIntensity: .7, roughness: .4 });
+  // A bright thread from the player to the one they chose
+  let cord = null; const cordMat = new THREE.MeshStandardMaterial({ emissiveIntensity: .7, roughness: .4 });
   async function thread(a, b) {
     unthread(); const A = spot(a), B = spot(b), va = new THREE.Vector3(A[0] + (a ? -4 : 0), .4, A[1] + (a ? 3 : 2)), vb = new THREE.Vector3(B[0] - (b ? 6 : 0), .4, B[1] + (b ? 1 : 2)), m = va.clone().lerp(vb, .5); m.y = 5;
     const geo = new THREE.TubeGeometry(new THREE.QuadraticBezierCurve3(va, m, vb), 60, .16, 8), end = new THREE.Mesh(new THREE.ConeGeometry(.75, 1.7, 20), cordMat); const count = geo.index.count;
@@ -128,16 +155,17 @@ export async function makeTable(canvas) {
   // Camera: as close as the places, the ribbon on top and the hand below allow
   function fit() {
     vw = innerWidth; vh = innerHeight; portrait = vw < vh * 1.05; const small = vw <= 800;
-    insets = { top: small ? 100 : 72, panel: portrait ? 138 : 0 }; insets.bottom = handPx() * 1 + insets.panel + (portrait ? 14 : 26);
+    insets = { top: small ? 126 : 72, panel: portrait ? 138 : 0 }; insets.bottom = handPx() * 1 + insets.panel + (portrait ? 14 : 26);
     renderer.setSize(vw, vh, false); camera.aspect = vw / vh; camera.clearViewOffset();
-    const pts = [[-1, 0], [1, 0]].flatMap(([s]) => [...Array(T.n).keys()].flatMap(p => { const [x, z] = spot(p); return [new THREE.Vector3(x + s * 11.4, 0, z - (p ? 6.6 : 4.6)), new THREE.Vector3(x + s * (p ? 11.4 : 14), 0, z + (p ? 7 : 4.8))]; })), box = { l: 0, r: 0, t: 0, b: 0 };
+    const pts = [[-1, 0], [1, 0]].flatMap(([s]) => [...Array(T.n).keys()].flatMap(p => { const [x, z] = spot(p); return [new THREE.Vector3(x + s * (portrait ? 12.6 : 11.4), 0, z - (p ? 6.6 : 4.6)), new THREE.Vector3(x + s * (p ? 11.4 : 14), 0, z + (p ? 7 : 4.8))]; })), box = { l: 0, r: 0, t: 0, b: 0 };
     for (let d = 40; d < 400; d += 2) {
       camera.position.set(0, Math.sin(PITCH) * d, Math.cos(PITCH) * d); camera.lookAt(0, 0, 0); camera.updateMatrixWorld(); camera.updateProjectionMatrix();
       const q = pts.map(p => p.clone().project(camera)), X = q.map(v => (v.x + 1) / 2 * vw), Y = q.map(v => (1 - v.y) / 2 * vh); box.l = Math.min(...X); box.r = Math.max(...X); box.t = Math.min(...Y); box.b = Math.max(...Y);
       if (box.r - box.l < vw - (portrait ? 8 : 40) && box.b - box.t < vh - insets.top - insets.bottom) break;
     }
     camera.setViewOffset(vw, vh, (box.l + box.r) / 2 - vw / 2, (box.t + box.b) / 2 - (insets.top + vh - insets.bottom) / 2, vw, vh); camera.updateProjectionMatrix();
-    for (const c of cards) { c.to = null; const t = place(c); c.tween?.stop(); c.tween = null; c.o.position.copy(t.pos); c.o.quaternion.copy(t.quat); c.o.children[2].castShadow = !t.near; }
+    for (const c of cards) { c.to = null; const t = place(c); c.tween?.stop(); c.tween = null; c.o.position.copy(t.pos); c.o.quaternion.copy(t.quat); c.slab.castShadow = !t.near; c.near = +(!!t.near && !T.show); raise(c); sway(c); }
+    lay();
     T.seats.forEach((s, p) => s.tokens.forEach((t, i) => t.position.copy(tokenPlace(p, i)))); if (lit >= 0) light(lit); unthread(); dirty = true;
   }
   const toScreen = (x, z) => { const v = new THREE.Vector3(x, 0, z).project(camera); return [(v.x + 1) / 2 * vw, (1 - v.y) / 2 * vh]; };
@@ -149,11 +177,13 @@ export async function makeTable(canvas) {
   const seatAt = (px, py) => { ray.setFromCamera(new THREE.Vector2(px / vw * 2 - 1, 1 - py / vh * 2), camera); const h = new THREE.Vector3(); if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), h)) return -1; for (let p = 1; p < T.n; p++) { const [x, z] = spot(p); if (Math.abs(h.x - x) < 11.4 && Math.abs(h.z - z) < 7) return p; } return -1; };
 
   renderer.setAnimationLoop(now => {
-    if (!live.size && !dirty) return; dirty = false;
+    const leaning = Math.abs(lean.tx - lean.x) + Math.abs(lean.ty - lean.y) > .002 && cards.some(c => c.near > 0);
+    if (!live.size && !dirty && !leaning) return; dirty = false; if (leaning) { lean.x += (lean.tx - lean.x) * .14; lean.y += (lean.ty - lean.y) * .14; for (const c of cards) if (c.near) sway(c); }
     for (const t of [...live]) { t.at ??= now; const k = Math.min(1, (now - t.at) / t.ms); if (t.step(k) || k >= 1) t.end(); }
     renderer.render(scene, camera); if (live.size === 0) dirty = false;
   });
-  return { T, cards, reset, see, arrange, fly, wait, dropToken, halt, thread, unthread, light, fit, labelAt, pileAt, at, seatAt, art, guide, refresh: () => { dirty = true; }, setPace: x => { pace = x; } };
+  await setLook(look);
+  return { setLook, tilt, layers: v => art.layers?.(v), get art() { return art.faces; }, get guide() { return art.guide; }, T, cards, reset, see, arrange, fly, wait, dropToken, halt, thread, unthread, light, fit, labelAt, pileAt, at, seatAt, refresh: () => { dirty = true; }, setPace: x => { pace = x; } };
 }
 
 function cardShapes() {
@@ -163,21 +193,6 @@ function cardShapes() {
   return [slab, sheet];
 }
 function glowMap() {
-  const c = document.createElement('canvas'); c.width = 512; c.height = 320; const g = c.getContext('2d'); g.filter = 'blur(14px)'; g.fillStyle = 'rgba(235,190,98,.13)'; g.beginPath(); g.roundRect(34, 34, 444, 252, 26); g.fill();
-  g.filter = 'none'; g.strokeStyle = 'rgba(243,205,120,.95)'; g.lineWidth = 3; g.beginPath(); g.roundRect(34, 34, 444, 252, 26); g.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
-}
-// The lamp falls off toward the edges of the cloth
-function shade() {
-  const c = document.createElement('canvas'); c.width = c.height = 256; const g = c.getContext('2d'), r = g.createRadialGradient(128, 128, 9, 128, 128, 58); r.addColorStop(0, 'rgba(3,12,12,0)'); r.addColorStop(1, 'rgba(3,12,12,.8)'); g.fillStyle = r; g.fillRect(0, 0, 256, 256);
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthWrite: false })); m.rotation.x = -Math.PI / 2; m.position.y = .015; m.renderOrder = -1; return m;
-}
-// Velvet with a woven ogee pattern
-function cloth(renderer) {
-  const S = 512, c = document.createElement('canvas'); c.width = c.height = S; const g = c.getContext('2d'); g.fillStyle = '#143634'; g.fillRect(0, 0, S, S);
-  const ogee = (x, y) => { g.beginPath(); g.moveTo(x, y - S / 2); g.bezierCurveTo(x + 10, y - S * .3, x + S / 2, y - S * .28, x + S / 2, y); g.bezierCurveTo(x + S / 2, y + S * .28, x + 10, y + S * .3, x, y + S / 2); g.bezierCurveTo(x - 10, y + S * .3, x - S / 2, y + S * .28, x - S / 2, y); g.bezierCurveTo(x - S / 2, y - S * .28, x - 10, y - S * .3, x, y - S / 2); };
-  const leaf = (x, y, a, l) => { g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, 0); g.bezierCurveTo(l * .32, -l * .3, l * .2, -l * .8, 0, -l); g.bezierCurveTo(-l * .2, -l * .8, -l * .32, -l * .3, 0, 0); g.fill(); g.restore(); };
-  for (const [x, y] of [[S / 2, S / 2], [0, 0], [S, 0], [0, S], [S, S]]) { ogee(x, y); g.strokeStyle = '#194340'; g.lineWidth = 13; g.stroke(); g.strokeStyle = '#12302f'; g.lineWidth = 3; g.stroke(); g.fillStyle = '#194340'; for (const a of [-.95, -.48, 0, .48, .95]) leaf(x, y + 46, a, 118 - Math.abs(a) * 34); leaf(x, y + 52, Math.PI, 56); }
-  const d = g.getImageData(0, 0, S, S); for (let i = 0; i < d.data.length; i += 4) { const n = (Math.random() - .5) * 11; for (let k = 0; k < 3; k++) d.data[i + k] += n; } g.putImageData(d, 0, 0);
-  const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(46, 46); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(420, 420), new THREE.MeshPhysicalMaterial({ map: t, roughness: 1, sheen: .25, sheenRoughness: .5, sheenColor: '#2f6a64', envMapIntensity: .1 })); m.rotation.x = -Math.PI / 2; m.receiveShadow = true; return m;
+  const c = document.createElement('canvas'); c.width = 512; c.height = 320; const g = c.getContext('2d'); g.filter = 'blur(14px)'; g.fillStyle = 'rgba(255,255,255,.13)'; g.beginPath(); g.roundRect(34, 34, 444, 252, 26); g.fill();
+  g.filter = 'none'; g.strokeStyle = 'rgba(255,255,255,.95)'; g.lineWidth = 3; g.beginPath(); g.roundRect(34, 34, 444, 252, 26); g.stroke(); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }

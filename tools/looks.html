@@ -1,0 +1,7 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><title>All cards in one look</title><!-- ?look=paper|print|glass|stitch : every face, the back and the guide -->
+<style>body{margin:0;background:#3a3a40;display:grid;grid-template-columns:repeat(6,1fr);gap:12px;padding:12px}canvas{width:100%;border-radius:5%}</style>
+<script type="module">
+import { DRAWN, fonts } from '/src/art/looks.js';
+const L = DRAWN[new URLSearchParams(location.search).get('look') ?? 'paper']; await fonts(); const t = performance.now();
+for (let v = 0; v < 10; v++) document.body.append(L.face(v)); document.body.append(L.back(), L.guide()); document.title = `ready ${Math.round(performance.now() - t)}`;
+</script></html>

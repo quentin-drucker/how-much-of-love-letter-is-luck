@@ -11,9 +11,10 @@
 <div id="labels"></div>
 <header id="bar" hidden>
   <p id="say" role="status" aria-live="polite"></p>
-  <nav><button id="b-history" aria-expanded="false">History</button><button id="b-rules">Card guide</button><button id="b-pace" aria-pressed="false">Faster</button><button id="b-new">New game</button></nav>
+  <nav><button id="b-history" aria-expanded="false">History</button><button id="b-rules">Card guide</button><button id="b-look" aria-expanded="false">Look</button><button id="b-pace" aria-pressed="false">Faster</button><button id="b-new">New game</button></nav>
 </header>
 <aside id="history" hidden aria-label="What has happened"><ol></ol></aside>
+<aside id="looks" hidden aria-label="Look of the cards and table"><fieldset class="looks"><legend>Look</legend></fieldset></aside>
 <section id="panel" hidden aria-label="Your move"></section>
 <dialog id="viewer" aria-label="Card, enlarged"></dialog>
 <section id="start">
@@ -22,6 +23,7 @@
   <form>
     <fieldset id="f-rivals"><legend>Rivals</legend></fieldset>
     <fieldset id="f-skill"><legend>How well they play</legend></fieldset>
+    <fieldset class="looks"><legend>Look</legend></fieldset>
     <p id="goal"></p>
     <button class="wax" id="deal" disabled>Setting the table…</button>
   </form>

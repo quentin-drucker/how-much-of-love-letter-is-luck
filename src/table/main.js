@@ -4,6 +4,7 @@ import { Game, NAMES, TOKENS_TO_WIN, NOBODY, PLAY, CHANCELLOR, GAME_OVER, ROUND_
 import { PLAYERS, thinker } from '../engine/players.js';
 import { makeTable } from './scene.js';
 import { tell, the, list } from './story.js';
+import { LOOKS, available } from '../art/index.js';
 
 const $ = s => document.querySelector(s), ME = 0, CAST = ['You', 'Isolde', 'Corvin', 'Mirabel', 'Osric', 'Thessaly'];
 const SKILL = {
@@ -30,7 +31,15 @@ const readTime = text => 550 + text.length * 26;
 async function tellIt(e, extra = 0) { const t = tell(e, names); say(t); await table.wait(readTime(t) + extra); }
 function panel(...kids) { const p = $('#panel'); p.replaceChildren(...kids); p.hidden = !kids.length; p.classList.remove('center'); return p; }
 const cardButton = (v, extra) => Object.assign(el('button', { type: 'button', className: 'pick-one', ...extra }), { innerHTML: `<i>${v}</i> ${NAMES[v]}` });
-function view(canvas, label) { const d = $('#viewer'), c = el('canvas', { width: canvas.width, height: canvas.height }); c.getContext('2d').drawImage(canvas, 0, 0); c.setAttribute('role', 'img'); c.setAttribute('aria-label', label); d.replaceChildren(c, el('button', { textContent: '×', ariaLabel: 'Close' })); if (!d.open) d.showModal(); }
+// A card, large. A paper one stands in its real layers and turns with the pointer.
+function view(canvas, label, sheets) {
+  const d = $('#viewer'), box = el('div', { className: 'card' }); box.setAttribute('role', 'img'); box.setAttribute('aria-label', label);
+  const copy = (from, style) => { const c = el('canvas', { width: from.width, height: from.height }); c.getContext('2d').drawImage(from, 0, 0); Object.assign(c.style, style); return c; };
+  if (sheets) for (const { canvas: c, x, y, z } of sheets) box.append(copy(c, { left: `${x / 10}%`, top: `${y / 13.97}%`, width: `${c.width / 10}%`, height: `${c.height / 13.97}%`, transform: `translateZ(calc(var(--h) * ${z / 8.8}))` })); else box.append(copy(canvas, { inset: 0, width: '100%', height: '100%' }));
+  d.replaceChildren(box, el('button', { textContent: '×', ariaLabel: 'Close' })); if (!d.open) d.showModal();
+}
+const viewCard = v => view(table.art[v], NAMES[v], table.layers(v));
+$('#viewer').addEventListener('pointermove', e => { if (matchMedia('(prefers-reduced-motion: reduce)').matches) return; const s = $('#viewer').style; s.setProperty('--ry', `${(e.clientX / innerWidth - .5) * 34}deg`); s.setProperty('--rx', `${(.5 - e.clientY / innerHeight) * 24}deg`); });
 $('#viewer').addEventListener('click', () => $('#viewer').close());
 
 // ---- name tags
@@ -146,7 +155,7 @@ function choose() {
     ask = { pick, target: aim }; draw();
   });
 }
-const reader = v => { const b = press('Read card', 'plain'); b.onclick = () => view(table.art[v], NAMES[v]); return b; };
+const reader = v => { const b = press('Read card', 'plain'); b.onclick = () => viewCard(v); return b; };
 function chancellor(moves, finish) {
   const hand = seat(ME).hand;
   const pick = c => { T.selected = T.selected === c ? null : c; table.arrange(260); draw(); };
@@ -193,11 +202,14 @@ async function play(n, skill) {
     await drain(id);
   }
 }
-function home() { session++; table.halt(); ask = null; panel(); $('#bar').hidden = true; $('#history').hidden = true; $('#b-history').ariaExpanded = 'false'; $('#labels').replaceChildren(); tags = []; $('#start').hidden = false; table.unthread(); table.light(-1); table.reset(2); showFan(); }
+function home() { session++; table.halt(); ask = null; panel(); $('#bar').hidden = true; $('#history').hidden = true; $('#b-history').ariaExpanded = 'false'; fold('#looks', '#b-look'); $('#labels').replaceChildren(); tags = []; $('#start').hidden = false; table.unthread(); table.light(-1); table.reset(2); showFan(); }
 function showFan() { T.show = true; table.cards.forEach((c, i) => { table.see(c, i < 10 ? i : null); }); table.fit(); }
 
 // ---- buttons, mouse and touch
-$('#b-history').onclick = e => { const h = $('#history'); h.hidden = !h.hidden; e.currentTarget.ariaExpanded = String(!h.hidden); h.scrollTop = 1e6; };
+const fold = (id, button) => { $(id).hidden = true; $(button).ariaExpanded = 'false'; };
+$('#b-look').onclick = e => { fold('#history', '#b-history'); const h = $('#looks'); h.hidden = !h.hidden; e.currentTarget.ariaExpanded = String(!h.hidden); if (!h.hidden) h.querySelector('input:checked')?.focus(); };
+$('#looks').addEventListener('keydown', e => { if (e.key === 'Escape') { fold('#looks', '#b-look'); $('#b-look').focus(); } });
+$('#b-history').onclick = e => { fold('#looks', '#b-look'); const h = $('#history'); h.hidden = !h.hidden; e.currentTarget.ariaExpanded = String(!h.hidden); h.scrollTop = 1e6; };
 $('#b-rules').onclick = () => view(table.guide, 'What every card does, in short');
 const showPace = () => { $('#b-pace').ariaPressed = String(faster); };
 $('#b-pace').onclick = () => { faster = !faster; remember({ faster }); pace(); showPace(); }; showPace();
@@ -205,16 +217,22 @@ $('#b-new').onclick = e => { const b = e.currentTarget; if (b.dataset.sure || g.
 const canvas = $('#scene');
 canvas.addEventListener('click', e => {
   if (!table) return; const c = table.at(e.clientX, e.clientY), p = table.seatAt(e.clientX, e.clientY);
-  if (T.show) return c?.value != null && view(table.art[c.value], NAMES[c.value]);
+  if (T.show) return c?.value != null && viewCard(c.value);
   if (c && ask && T.seats[ME].hand.includes(c)) return ask.pick(c);
   if (p > 0 && tags[p]?.classList.contains('pick')) return ask.target(p);
-  if (c?.value != null && c.up) view(table.art[c.value], NAMES[c.value]);
+  if (c?.value != null && c.up) viewCard(c.value);
 });
 canvas.addEventListener('pointermove', e => {
-  if (!table || e.pointerType === 'touch') return; const c = table.at(e.clientX, e.clientY), mine = c && ask && T.seats[ME]?.hand.includes(c) ? c : null;
+  table?.tilt(e.clientX, e.clientY); if (!table || e.pointerType === 'touch') return; const c = table.at(e.clientX, e.clientY), mine = c && ask && T.seats[ME]?.hand.includes(c) ? c : null;
   canvas.style.cursor = mine ? 'pointer' : c?.value != null && c.up || T.show && c?.value != null ? 'zoom-in' : ''; if (mine !== T.hover) { const old = T.hover; T.hover = mine; for (const x of [old, mine]) if (x && T.seats[ME].hand.includes(x) && ask) table.fly(x, 140); }
 });
 addEventListener('resize', () => { if (table) { table.fit(); if (tags.length) placeTags(); } });
 
-table = await makeTable(canvas); T = table.T; showFan(); if (import.meta.env.DEV) window.debugTable = { T, game: () => g, table };
+// ---- the look: the same choice on the start screen and during a game
+const looks = await available(), first = [query.get('look'), saved.look, 'paper'].find(k => looks.includes(k));
+document.querySelectorAll('.looks').forEach((box, i) => { radios(box, `look${i}`, looks.map(k => [k, `<b>${LOOKS[k][0]}</b><small>${LOOKS[k][1]}</small>`]), first); box.addEventListener('change', e => { e.stopPropagation(); wear(e.target.value); }); });
+const dress = id => { document.body.dataset.look = id; document.querySelectorAll(`.looks input[value=${id}]`).forEach(r => { r.checked = true; }); };
+const legend = t => document.querySelectorAll('.looks legend').forEach(l => { l.textContent = t; });
+async function wear(id) { document.body.classList.add('dressing'); legend(`Look (changing to ${LOOKS[id][0].toLowerCase()}…)`); await new Promise(r => setTimeout(r, 30)); if (!await table.setLook(id)) return; document.body.classList.remove('dressing'); legend('Look'); dress(id); remember({ look: id }); if (tags.length) placeTags(); }
+dress(first); table = await makeTable(canvas, first); T = table.T; showFan(); if (import.meta.env.DEV) window.debugTable = { T, game: () => g, table };
 $('#deal').disabled = false; $('#deal').textContent = 'Deal the cards';

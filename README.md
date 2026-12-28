@@ -47,7 +47,7 @@ on Quentin's computer, in this project's folder:
 | `references/review/` | contact sheets, before and after, recreated cards next to the photos |
 | `public/art/` | the rebuilt artwork the game loads: frames, digits, card back, token design, one picture per character in `characters/` |
 
-To change the look, replace files in `public/art/`. Without them the cards still draw, plain, with their text.
+These files serve only the two looks made from the real deck; see [Looks](#looks). Without them the game offers the four original looks.
 
 ## Rebuilding the cleaned images
 
@@ -67,6 +67,11 @@ Fonts: Pirata One and Cardo, both under the SIL Open Font License.
 
 Love Letter is a trademark of its publisher. This is a personal, noncommercial fan project with no affiliation.
 
-## Style mockups
+## Looks
 
-`prototypes/looks/` shows one original Guard card and a table in four styles: paper theater, block print, stained glass and embroidery. They are drawn in code, apart from the current favor token, and the game does not use them. Run `npm run dev`, then open `/prototypes/looks/` on that address.
+Choose one on the start screen or under **Look** during a game; the choice is remembered.
+
+- **Paper theater** (the default), **Block print**, **Stained glass** and **Embroidery** are original. `src/art/figures.js` holds one drawing of each character, `src/art/looks.js` makes it in each style, and `src/table/grounds.js` sets the table. Paper cards are seven sheets at different heights, which open up when a card is held or enlarged.
+- **My real cards** and **Real cards, redrawn** use the publisher's artwork. Their images live only in `references/` and `public/art/`, which git ignores, and these two looks appear only where the files exist. `tools/build_photos.py` prepares the photos.
+
+`/tools/looks.html?look=paper` on the development server shows every card of a look. A copy of the site built on this computer would include `public/art/`, so build a public one from a fresh clone.
