@@ -3,6 +3,9 @@ import '@fontsource/grenze-gotisch/700.css';
 import '@fontsource/alegreya/500.css';
 import '@fontsource/alegreya/600.css';
 import './site.css';
+import { setCursor, burst } from '../art/cursor.js';
+
+setCursor('paper'); addEventListener('click', e => { if (e.detail) burst('paper', e.clientX, e.clientY); }, true);   // not for keyboard clicks
 
 const PAGES = [['./', 'Introduction'], ['play.html', 'Play or watch'], ['assess.html', 'Assess a game'], ['results.html', 'Results'], ['credits.html', 'Credits']], REPO = 'https://github.com/quentin-drucker/how-much-of-love-letter-is-luck';
 const here = document.body.dataset.page;

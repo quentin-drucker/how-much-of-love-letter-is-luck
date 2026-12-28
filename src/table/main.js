@@ -1,4 +1,5 @@
 // One game at the table: asks the engine, shows what happened, asks the player.
+import { setCursor, burst } from '../art/cursor.js';
 import './style.css';
 import { Game, NAMES, TOKENS_TO_WIN, NOBODY, PLAY, CHANCELLOR, GAME_OVER, ROUND_OVER, redact, rng, move } from '../engine/game.js';
 import { PLAYERS, thinker, belief } from '../engine/players.js';
@@ -282,7 +283,7 @@ canvas.addEventListener('pointermove', e => {
     grip.vx = grip.vx * .5 + (e.clientX - grip.px) / dt * .5; grip.vy = grip.vy * .5 + (e.clientY - grip.py) / dt * .5; Object.assign(grip, { px: e.clientX, py: e.clientY, at: e.timeStamp }); return table.hold(grip.c, e.clientX, e.clientY, grip.vx);
   }
   if (e.pointerType === 'touch') return; const c = table.at(e.clientX, e.clientY), mine = mineAt(e);
-  canvas.style.cursor = mine ? 'grab' : T.selected && ask && !ask.open && table.overPlace(e.clientX, e.clientY) ? 'pointer' : c?.value != null && (c.up || T.show) ? 'zoom-in' : '';
+  canvas.style.cursor = mine ? 'var(--cur-grab)' : T.selected && ask && !ask.open && table.overPlace(e.clientX, e.clientY) ? 'var(--cur-point)' : c?.value != null && (c.up || T.show) ? 'var(--cur-zoom)' : '';
   if (mine !== T.hover) { const old = T.hover; T.hover = mine; for (const x of [old, mine]) if (x && T.seats[ME].hand.includes(x) && ask) table.fly(x, 140, true); }
 });
 addEventListener('keydown', e => {
@@ -301,7 +302,8 @@ addEventListener('resize', () => { if (table) { table.fit(); if (tags.length) { 
 // ---- the look: the same choice on the start screen and during a game
 const looks = await available(), first = [query.get('look'), saved.look, 'paper'].find(k => looks.includes(k));
 document.querySelectorAll('.looks').forEach((box, i) => { radios(box, `look${i}`, looks.map(k => [k, `<b>${LOOKS[k][0]}</b><small>${LOOKS[k][1]}</small>`]), first); box.addEventListener('change', e => { e.stopPropagation(); wear(e.target.value); }); });
-const dress = id => { document.body.dataset.look = id; document.querySelectorAll(`.looks input[value=${id}]`).forEach(r => { r.checked = true; }); };
+addEventListener('pointerdown', e => { if (!e.button) burst(document.body.dataset.look, e.clientX, e.clientY); }, true);
+const dress = id => { document.body.dataset.look = id; setCursor(id); document.querySelectorAll(`.looks input[value=${id}]`).forEach(r => { r.checked = true; }); };
 const legend = t => document.querySelectorAll('.looks legend').forEach(l => { l.textContent = t; });
 async function wear(id) { document.body.classList.add('dressing'); legend(`Look (changing to ${LOOKS[id][0].toLowerCase()}…)`); await new Promise(r => setTimeout(r, 30)); if (!await table.setLook(id)) return; document.body.classList.remove('dressing'); legend('Look'); dress(id); remember({ look: id }); if (tags.length) placeTags(); }
 dress(first); table = await makeTable(canvas, first); T = table.T; showFan(); if (import.meta.env.DEV) window.debugTable = { T, game: () => g, table };

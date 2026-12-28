@@ -1,6 +1,6 @@
 #viewer { border: 0; padding: 0; background: none; max-width: none; max-height: none; margin: auto; overflow: visible; } #viewer::backdrop { background: rgb(4 14 14 / .78); }
 #viewer { --h: min(86vh, 126vw); perspective: calc(var(--h) * 2.6); }
-#viewer .card { position: relative; height: var(--h); aspect-ratio: 1000 / 1397; border-radius: 5%; box-shadow: 0 20px 60px rgb(0 0 0 / .6); cursor: zoom-out; transform-style: preserve-3d; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .12s ease-out; }
+#viewer .card { position: relative; height: var(--h); aspect-ratio: 1000 / 1397; border-radius: 5%; box-shadow: 0 20px 60px rgb(0 0 0 / .6); cursor: var(--cur-zoom, zoom-out); transform-style: preserve-3d; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .12s ease-out; }
 #viewer .card canvas { position: absolute; border-radius: 5%; } #viewer .card canvas + canvas { border-radius: 0; }
 #viewer button { z-index: 1; position: absolute; right: -14px; top: -14px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: #b5534f; color: #fff6e4; font-size: 24px; line-height: 1; }
 @media (max-width: 800px) { #viewer button { right: -4px; } }
