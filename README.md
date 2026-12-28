@@ -1,55 +1,57 @@
 # How Much of Love Letter Is Luck?
 
-A playable digital version of the card game Love Letter (2019 edition, 21 cards, 2 to 6 players), and later a strategy
-analysis: how much of the game is luck, and how much is skill?
+**[Open the site](https://quentin-drucker.github.io/how-much-of-love-letter-is-luck/)**: play the card game Love Letter against computer rivals, watch their strategies compete, get advice on a real game, and see what millions of simulated rounds say about luck and skill.
 
-**Status:** the rules engine, nine computer strategies plus a look-ahead player, the first simulations, and the rebuilt
-cards and token, and the playable 3D table are done. The look is still a stand-in: art direction comes next.
+[![Paper cards of the Guard, the Princess and the Countess beside the title](public/preview.jpg)](https://quentin-drucker.github.io/how-much-of-love-letter-is-luck/)
 
-**First findings:** see [results/README.md](results/README.md). The plan behind them is in [experiments/README.md](experiments/README.md).
+## The short answer
 
-## Playing it
+One strong player among casual ones, who know the rules but do not count cards, wins:
+
+| Players | Games won | Fair share |
+|---|---|---|
+| 2 | 85% | 50% |
+| 4 | 54% | 25% |
+| 6 | 27% | 17% |
+
+A single round is mostly the deal. Over a whole game skill adds up, more so at a small table. The [results page](https://quentin-drucker.github.io/how-much-of-love-letter-is-luck/results.html) has the charts, [results/](results/README.md) every table, and [experiments/](experiments/README.md) the plan written before the main runs.
+
+## What is on the site
+
+- **Play** against one to five rivals, casual to sharp, on a 3D table. **Advice** shows your chance to win with each move, using only what you could know.
+- **Watch** any mix of ten strategies with open hands, and see every player's chances change. Pause, or step one move at a time.
+- **Assess a real game:** enter the cards in front of you and get the best moves for that position.
+- **Looks:** paper theater (the default, with cards in real layers), block print, stained glass, embroidery, and photographs of a real deck.
+
+![The table in the paper theater look, with advice open](docs/table.jpg)
+
+## Running it
 
 ```
 npm install
-npm run dev
-```
-
-Open the address it prints. You play against 1 to 5 computer rivals until someone has enough favor tokens. Click a card in
-your hand to choose it, and any face-up card to read it large. Rivals see only what a person in their seat could see, and
-cards hidden from you are never drawn, not even underneath. Add `?seed=7` to the address to replay the same shuffles.
-
-## Running the rest
-
-```
-npm test                          # rules, tricky cases, no leaked information
+npm run dev                       # the site, on your computer
+npm test                          # rules, tricky cases, advice, no leaked information
 node experiments/run.js           # all simulations, about 25 minutes, writes results/data.json
-node experiments/run.js 0.004     # quick trial of the same
+node experiments/run.js 0.004     # a quick trial of the same
 node experiments/tune.js          # evolves the strategy weights again
-npx vite                          # then open /tools/compare.html?cards=0,1,2,3,4,5,6,7,8,9,r,b or /tools/token.html
 ```
 
-`src/engine/` holds the rules and players and knows nothing about the visuals. `src/art/` draws the cards and the 3D token.
-`src/table/` is the game on screen: `scene.js` the table and motion, `main.js` the turns and choices, `story.js` the sentences.
+Add `?seed=7` to `play.html` to replay the same shuffles. `/tools/looks.html?look=paper` on the development server shows every card of a look.
 
-## Where the artwork lives
+## How it is built
 
-The card art and rulebook belong to the game's publisher. The photos, and every image made from them, are **not in this
-repository** and never have been: `.gitignore` excludes `references/`, `public/art/` and all image files. They exist only
-on Quentin's computer, in this project's folder:
+- `src/engine/`: the rules, the computer players and the adviser. It knows nothing about the visuals, and the site and the simulations run the same code. Players get only `view()`, which holds what a person in that seat could know.
+- `src/art/`: one drawing of each character (`figures.js`), made in four styles (`looks.js`), and the 3D token.
+- `src/table/`: the game on screen. `src/site/`: the pages around it.
+- Every push to `main` is tested, built and deployed by GitHub Actions.
 
-| Folder | Contents |
-|---|---|
-| `references/photos/` | copies of the original photos, renamed, otherwise untouched |
-| `references/flat/` | straightened and cropped, colors as photographed |
-| `references/cards/` | final cleaned cards, 1512 x 2112, rounded corners, transparent background |
-| `references/tokens/` | the four favor tokens, cut out |
-| `references/review/` | contact sheets, before and after, recreated cards next to the photos |
-| `public/art/` | the rebuilt artwork the game loads: frames, digits, card back, token design, one picture per character in `characters/` |
+## The real deck
 
-These files serve only the two looks made from the real deck; see [Looks](#looks). Without them the game offers the four original looks.
+`references/photographs/` holds photographs of the real cards and favor tokens, straightened, cropped and color-corrected. `public/art/photos/` has the smaller copies the game loads. The original photos and working images are not in the repository.
 
-## Rebuilding the cleaned images
+<details><summary>How the photographs were cleaned</summary>
+
+These scripts need the original photos, so they run only on Quentin's computer.
 
 ```
 python -m venv .venv
@@ -63,15 +65,10 @@ python -m venv .venv
 .venv/Scripts/python tools/build_token.py   # the token's gold design
 ```
 
-Fonts: Pirata One and Cardo, both under the SIL Open Font License.
+</details>
 
-Love Letter is a trademark of its publisher. This is a personal, noncommercial fan project with no affiliation.
+## Credits
 
-## Looks
+Love Letter was designed by Seiji Kanai. The 2019 edition is published by Z-Man Games, with illustrations by Andrew Bosley. The name, card art and rules text belong to their owners; the photographs are here for documentation. This is a free, noncommercial fan project with no connection to the publisher.
 
-Choose one on the start screen or under **Look** during a game; the choice is remembered.
-
-- **Paper theater** (the default), **Block print**, **Stained glass** and **Embroidery** are original. `src/art/figures.js` holds one drawing of each character, `src/art/looks.js` makes it in each style, and `src/table/grounds.js` sets the table. Paper cards are seven sheets at different heights, which open up when a card is held or enlarged.
-- **My real cards** and **Real cards, redrawn** use the publisher's artwork. Their images live only in `references/` and `public/art/`, which git ignores, and these two looks appear only where the files exist. `tools/build_photos.py` prepares the photos.
-
-`/tools/looks.html?look=paper` on the development server shows every card of a look. A copy of the site built on this computer would include `public/art/`, so build a public one from a fresh clone.
+Typefaces: Grenze Gotisch, Alegreya, IM Fell Double Pica, Metamorphous, Jacquard 24, Pirata One and Cardo, all under the SIL Open Font License. Built with three.js and Vite.

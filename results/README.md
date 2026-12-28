@@ -55,8 +55,8 @@ Looking ahead beats the evolved mix given enough thought: 1,000 imagined playout
 | Rounds won by the first seat | 53.8% | 34.2% | 25.2% | 20.6% | 18.2% |
 | Rounds won by the last seat | 46.2% | 32.6% | 24.5% | 19.5% | 14.4% |
 | Rounds that reach the end of the deck | 4% | 18% | 55% | 88% | 99% |
-| Countess player holds the King or a Prince | 63% | 48% | 68% | 73% | 74% |
-| ...what card counting alone would suggest | 18% | 17% | 19% | 19% | 17% |
+| Countess player holds the King or a Prince | 62% | 48% | 68% | 73% | 74% |
+| ...what card counting alone would suggest | 17% | 17% | 19% | 18% | 17% |
 
 - **Guard guesses** hit 10 to 13% on the first turn and 48 to 72% by the last turns seen. Casual players stay near 9%.
 - **Spy:** refusing to play Spies costs 7.5 points of games won with 2 players and 7.0 with 3. Valuing them above the evolved weight changed nothing measurable.

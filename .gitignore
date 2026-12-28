@@ -1,11 +1,11 @@
-# Publisher's artwork: Quentin's photos and every image made from them. Never commit.
-/references/
-/public/art/
-*.jpg
-*.jpeg
-*.png
-*.webp
-*.heic
+# The original photos and working images stay on Quentin's computer. The finished, cropped photographs are shared:
+# full size in references/photographs, and the copies the game loads in public/art.
+/references/*
+!/references/photographs/
+/public/art/*
+!/public/art/photos/
+!/public/art/back.webp
+!/public/art/token-gold.svg
 
 node_modules/
 dist/

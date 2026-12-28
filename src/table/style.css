@@ -41,6 +41,7 @@ nav button:hover, nav button[aria-expanded=true], nav button[aria-pressed=true] 
 /* Choices */
 #panel { position: fixed; right: 20px; bottom: 20px; width: min(390px, calc(50vw - 200px)); padding: 16px 18px 18px; background: linear-gradient(170deg, var(--paper), var(--paper-deep)); box-shadow: 0 10px 34px rgb(0 0 0 / .5); border-radius: 2px 12px 2px 12px; }
 #panel.center { right: auto; left: 50%; translate: -50% 0; bottom: 24px; width: min(520px, calc(100vw - 24px)); text-align: center; }
+#panel.small { width: auto; }
 #panel h2 { margin: 0 0 4px; font: 30px/1.1 var(--title); }
 #panel p { margin: 0 0 10px; }
 .choices { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
@@ -57,14 +58,18 @@ nav button:hover, nav button[aria-expanded=true], nav button[aria-pressed=true] 
 #panel table { width: 100%; border-collapse: collapse; margin: 0 0 14px; text-align: left; } #panel td, #panel th { padding: 4px 8px; border-top: 1px solid rgb(90 60 30 / .25); font-weight: 400; } #panel th { border: 0; color: var(--ink-soft); }
 #panel td:last-child, #panel th:last-child { text-align: right; } #panel tr.won td { font-weight: 700; }
 
-#history { position: fixed; right: 16px; top: 62px; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 480px); min-height: 180px; overflow: auto; background: var(--paper); padding: 10px 16px; font-size: 16.5px; box-shadow: 0 10px 34px rgb(0 0 0 / .5); }
+#history, #advice { position: fixed; right: 16px; top: 62px; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 480px); min-height: 180px; overflow: auto; background: var(--paper); padding: 10px 16px; font-size: 16.5px; box-shadow: 0 10px 34px rgb(0 0 0 / .5); }
 #history ol { list-style: none; margin: 0; padding: 0; } #history li { padding: 2px 0; } #history li.round { font: 22px var(--title); margin-top: 8px; border-bottom: 1px solid #b99c68; }
 
-#viewer { border: 0; padding: 0; background: none; max-width: none; max-height: none; margin: auto; overflow: visible; } #viewer::backdrop { background: rgb(4 14 14 / .78); }
-#viewer { --h: min(86vh, 126vw); perspective: calc(var(--h) * 2.6); }
-#viewer .card { position: relative; height: var(--h); aspect-ratio: 1000 / 1397; border-radius: 5%; box-shadow: 0 20px 60px rgb(0 0 0 / .6); cursor: zoom-out; transform-style: preserve-3d; transform: rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); transition: transform .12s ease-out; }
-#viewer .card canvas { position: absolute; border-radius: 5%; } #viewer .card canvas + canvas { border-radius: 0; }
-#viewer button { z-index: 1; position: absolute; right: -14px; top: -14px; width: 44px; height: 44px; border-radius: 50%; border: 0; background: #b5534f; color: #fff6e4; font-size: 24px; line-height: 1; }
+
+/* What the numbers say: best moves and likely cards, or every player's chances when watching */
+@media (min-width: 801px) { #advice { right: auto; left: 16px; top: auto; bottom: 20px; width: 330px; max-height: calc(100vh - 90px); min-height: 0; } }
+#advice h2 { margin: 2px 0; font: 23px/1.15 var(--title); } #advice h2 + p { margin: 0 0 6px; color: var(--ink-soft); font-size: 15.5px; } #advice ol, #advice ul { list-style: none; margin: 0 0 8px; padding: 0; }
+.chance { position: relative; display: flex; justify-content: space-between; gap: 10px; padding: 3px 0 7px; } .chance::before, .chance::after { content: ""; position: absolute; left: 0; bottom: 2px; height: 4px; border-radius: 2px; width: 100%; background: color-mix(in srgb, var(--ink) 14%, transparent); } .chance::after { width: calc(var(--p) * 100%); background: var(--ink); } .chance:first-child::after { background: var(--wax); }
+.chance span:last-child { white-space: nowrap; font-variant-numeric: tabular-nums; } #advice li:not(.chance) { padding: 2px 0; }
+#site { display: flex; flex-wrap: wrap; gap: 2px 16px; margin: 0 0 8px; font-size: 16.5px; position: static; } #site a { color: inherit; }
+#f-seats { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); } #f-seats label { padding: 4px 10px 6px; } #f-seats select { display: block; width: 100%; font: inherit; font-size: 16px; color: var(--ink); background: var(--paper); border: 1px solid var(--line); border-radius: 3px; padding: 3px; }
+#f-mode label { text-align: center; padding: 5px 10px; }
 
 .looks { flex-wrap: wrap; } .looks label { flex: 1 0 30%; } #looks { position: fixed; right: 16px; top: 62px; width: min(330px, calc(100vw - 32px)); padding: 12px 16px 4px; background: var(--paper); box-shadow: 0 10px 34px rgb(0 0 0 / .5); z-index: 1; } #looks .looks { flex-direction: column; flex-wrap: nowrap; } #looks label { flex: none; }
 #start .looks small { display: none; } #start .looks b { font-size: 19px; } #start .looks label { padding: 5px 10px; text-align: center; }
@@ -79,7 +84,7 @@ fieldset label { flex: 1; position: relative; padding: 8px 10px; background: rgb
 #f-rivals label { text-align: center; font: 26px/1.1 var(--title); }
 fieldset label small { display: block; font-size: 15px; } fieldset label b { font: 22px/1.2 var(--title); }
 fieldset input { position: absolute; opacity: 0; inset: 0; margin: 0; cursor: pointer; }
-fieldset label:has(:checked) { background: var(--ink); color: var(--paper); border-color: var(--ink); } fieldset label:has(:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
+fieldset label:has(input:checked) { background: var(--ink); color: var(--paper); border-color: var(--ink); } fieldset label:has(:focus-visible) { outline: 3px solid var(--gold); outline-offset: 2px; }
 #start form > p { margin: 0 0 14px; } #deal { width: 100%; }
 
 @media (min-width: 801px) and (max-width: 1500px) { #bar { padding-right: 460px; } }
@@ -87,5 +92,5 @@ fieldset label:has(:checked) { background: var(--ink); color: var(--paper); bord
   #bar { padding: 8px; } #say { max-width: 100%; width: 100%; font-size: 17px; margin-top: 42px; padding: 7px 20px; min-height: 38px; } nav { right: 8px; left: 8px; top: 6px; } nav button { flex: 1 1 auto; padding: 5px 3px; font-size: 14px; white-space: nowrap; }
   .seat { font-size: 13px; padding: 0 6px 1px; gap: 5px; } .seat b { font-size: 16px; }
   #panel, #panel.center { left: 8px; right: 8px; bottom: 8px; width: auto; translate: none; padding: 10px 12px 12px; } #panel h2 { font-size: 24px; } #panel p { margin-bottom: 6px; } .choices { margin-bottom: 8px; }
-  #history { top: 96px; max-height: 50vh; } #start { padding: 18px; bottom: 12px; } #viewer button { right: -4px; }
+  #history, #advice { top: 96px; max-height: 50vh; } #advice { top: 128px; max-height: 42vh; } #deal { position: sticky; bottom: 0; } #start { padding: 18px; bottom: 12px; }
 }

@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assess a real game | How Much of Love Letter Is Luck?</title>
+<meta name="description" content="Enter the cards in front of you in a real game of Love Letter and get the best moves, with your chance to win the round.">
+<link rel="icon" href="./icon.svg">
+</head>
+<body data-page="assess.html">
+<main id="main" class="wrap">
+  <h1>Assess a real game</h1>
+  <p>Playing with real cards? On your turn, enter what you can see. The computer imagines thousands of ways the hidden cards could lie and plays each of your options to the end of the round. Nothing you enter leaves this page.</p>
+  <div id="desk">
+    <form class="sheet">
+      <div><button type="button" class="link" id="example">Show me an example</button><button type="button" class="link" id="clear">Clear everything</button></div>
+      <fieldset><legend>Players</legend><div class="pick" id="players"></div></fieldset>
+      <fieldset><legend>Your hand</legend><p id="hand-help"></p><div class="strip" id="hand"></div>
+        <label class="check" style="margin-top:12px"><input type="checkbox" id="keep">I have just played the Chancellor and am choosing which card to keep</label></fieldset>
+      <fieldset><legend>Cards face up on the table</legend><p id="seen-help"></p><div class="strip" id="seen"></div></fieldset>
+      <fieldset><legend>Your rivals</legend><p>In turn order, starting with the player after you.</p><div id="rivals"></div>
+        <label class="check"><input type="checkbox" id="spy">I have played or discarded a Spy this round</label></fieldset>
+    </form>
+    <section class="sheet" id="answer" aria-label="Assessment"><div id="count"></div><div id="result"></div></section>
+  </div>
+</main>
+<script type="module" src="/src/site/assess.js"></script>
+</body>
+</html>

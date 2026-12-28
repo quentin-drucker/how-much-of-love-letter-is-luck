@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Results | How Much of Love Letter Is Luck?</title>
+<meta name="description" content="What millions of simulated rounds say about luck, skill, strategy and every card in Love Letter.">
+<link rel="icon" href="./icon.svg">
+</head>
+<body data-page="results.html">
+<main id="main" class="wrap">
+  <h1>Results</h1>
+  <p>Every number here comes from full games and rounds played by computer players that see only what a person in their seat could see. In every chart, red is the player or card in question.</p>
+
+  <section class="sheet" style="margin-top:34px"><h2>How often does the better player win?</h2>
+    <p>One strong player sits down with rivals who play less well. If the game were all luck, they would win only their fair share of games.</p>
+    <div class="pick" id="p-ladder"></div><div id="c-ladder"></div>
+    <p>Against casual players, who know the rules but do not count cards, the edge is large for two and shrinks as the table grows. With six players the strong player still loses nearly three games in four.</p></section>
+
+  <section class="sheet"><h2>The same cards, played twice</h2>
+    <p>Two players play a round, then swap chairs and play the identical deal again. If one chair wins both times, the cards decided it. If one player wins both times, the player did.</p>
+    <div id="c-swap"></div>
+    <p>Between equally strong players, the chair decides nine rounds in ten. A round is short, so skill needs a whole game to add up: a player who wins 67% of single rounds against a casual rival wins 85% of games to six tokens.</p></section>
+
+  <section class="sheet"><h2>Which style wins?</h2>
+    <p>Nine styles fill tables at random. A bar at 1 means a style wins exactly its fair share of games, and 1.5 means half as many again.</p>
+    <div class="pick" id="p-style"></div><div id="c-style"></div>
+    <p>The evolved mix was bred separately for each table size and leads at all of them. It bends toward no single temperament. Pure aggression only breaks even, and hiding behind low cards gets worse as the table grows. Greed, always keeping the higher card, improves with more players because more rounds go to the end of the deck.</p>
+    <p>A tenth player, which thinks ahead by playing out 1,000 imagined deals for each decision, beat the evolved mix in 57% of two-player games.</p></section>
+
+  <section class="sheet"><h2>What should you play first?</h2>
+    <p>Choose your two cards. The bars show how many more tokens than a rival each option earns in the round, on average: 1 would be a certain win.</p>
+    <div class="open"><div><div class="pick" id="p-open"></div><label>First card<select id="o-a"></select></label><label>Second card<select id="o-b"></select></label><div class="picked"><canvas></canvas><canvas></canvas></div></div><div><div id="c-open"></div><p id="o-note"></p></div></div></section>
+
+  <section class="sheet"><h2>Is it good to be dealt the Princess?</h2>
+    <p>That depends on whether the deck runs out. She wins the final comparison, but she is a target until then. The Baron is her opposite: his strength is ending rounds early.</p>
+    <div id="c-start"></div>
+    <p>With two players only 4% of rounds reach the end of the deck. With six players, 99% do.</p></section>
+
+  <section class="sheet"><h2>What does playing the Countess give away?</h2>
+    <p>You must play her if you also hold the King or a Prince. You may also play her as a bluff, but a rival who has only counted cards should suspect far less than the truth.</p>
+    <div id="c-countess"></div>
+    <p>None of these players bluff on purpose. Against someone who does, the signal would be weaker.</p></section>
+
+  <section class="sheet"><h2>How good is a Guard guess?</h2>
+    <p>On the first turn, hardly better than chance. Counting cards is what makes the Guard dangerous later.</p>
+    <div class="pick" id="p-guard"></div><div id="c-guard"></div></section>
+
+  <section class="sheet"><h2>Smaller questions</h2>
+    <div class="two"><div><h3>Is the Spy worth chasing?</h3><p>Play Spies when it is convenient. Refusing to costs about 7 points of games won with two or three players. Wanting them more than the evolved mix does changed nothing measurable.</p></div>
+    <div><h3>Does it help to go first?</h3><p>A little with two players, where the first seat wins 53.8% of rounds. With three to five players, it is worth about a point or less. With six, 1.5 points.</p></div></div></section>
+
+  <section class="sheet"><h2>How it was measured</h2>
+    <div class="two"><div><p>Each deal was replayed with the strategies moved around every chair, so nobody was favored by the cards. The strategies were tuned on one set of deals and tested on another that they had never seen.</p>
+    <p>The rounds behind the card questions number one million for each table size. For games won by the strong player, the 95% margin of error is 0.3 points or less.</p></div>
+    <div><p>“Best” means best of the strategies tested, not proven perfect. The styles are hand-made examples, so another aggressive player could do better or worse. Nobody here bluffs deliberately, and none of this has been checked against real people.</p>
+    <p><a href="https://github.com/quentin-drucker/how-much-of-love-letter-is-luck/tree/main/results">Full tables and data</a>, and <a href="https://github.com/quentin-drucker/how-much-of-love-letter-is-luck/tree/main/experiments">the plan written before the main runs</a>.</p></div></div></section>
+</main>
+<div id="tip" hidden></div>
+<script type="module" src="/src/site/results.js"></script>
+</body>
+</html>

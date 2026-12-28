@@ -106,7 +106,7 @@ export function thinker(playouts = 300, inner = tuned) {
     return pool[0].m;
   };
 }
-function playOut(g, v, inner, r) {
+export function playOut(g, v, inner, r) {
   const before = v.tokens;
   while (g.phase === PLAY || g.phase === CHANCELLOR) g.act(inner(g.view(g.turn), g.legalMoves(), r));
   let others = 0; for (let q = 0; q < v.n; q++) if (q !== v.me) others += g.tokens[q] - before[q];
@@ -126,7 +126,7 @@ export function imagine(v, r) {
   for (let i = 0; i < v.deckLeft; i++) deck.push(put.has(i) ? put.get(i) : rest.pop());
   return { hands, deck, aside };
 }
-function load(g, v, d) {
+export function load(g, v, d) {
   const me = v.me;
   g.n = v.n; g.phase = v.phase; g.turn = v.turn; g.seed = 1; g.round = 1; g.onEvent = null;
   g.know.fill(-1); g.knowDeck.fill(-1); g.saw.fill(0); g.alive.fill(0); g.hand.fill(-1);

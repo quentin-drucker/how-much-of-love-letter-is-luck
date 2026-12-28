@@ -5,11 +5,11 @@ import { NAMES } from '../engine/game.js';
 
 export const LOOKS = {
   paper: ['Paper theater', 'Cut paper in layers'], print: ['Block print', 'Two inks, carved'], glass: ['Stained glass', 'Leaded and lit'], stitch: ['Embroidery', 'Thread on linen'],
-  photo: ['My real cards', 'Photos of the deck'], classic: ['Real cards, redrawn', 'Sharpened copy'],
+  photo: ['The real deck', 'Photos of real cards'], classic: ['Real deck, redrawn', 'Sharpened copy'],
 };
-// The last two need image files that stay on Quentin's computer, so they are offered only where those exist
+// The last one is an unfinished copy whose images are not in the repository, so only the development server offers it
 const photo = v => printed.loadArt(`photos/${v}-${NAMES[v].toLowerCase()}.webp`);
-export async function available() { const [a, b] = await Promise.all([photo(1), printed.loadArt('back.webp')]); return Object.keys(LOOKS).filter(k => k in DRAWN || k === 'photo' && a && b || k === 'classic' && b); }
+export async function available() { const [a, b] = await Promise.all([photo(1), printed.loadArt('back.webp')]); return Object.keys(LOOKS).filter(k => k in DRAWN || k === 'photo' && a && b || k === 'classic' && import.meta.env.DEV && b); }
 
 const breathe = () => new Promise(r => setTimeout(r));
 const canvasOf = i => { const c = document.createElement('canvas'); c.width = i.naturalWidth; c.height = i.naturalHeight; const g = c.getContext('2d'); g.beginPath(); g.roundRect(0, 0, c.width, c.height, c.width * .05); g.clip(); g.drawImage(i, 0, 0); return c; };

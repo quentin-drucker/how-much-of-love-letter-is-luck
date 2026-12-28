@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Play or watch | How Much of Love Letter Is Luck?</title>
+<meta name="description" content="Play Love Letter against one to five computer rivals, or watch their strategies compete, with the odds of every move.">
+<link rel="icon" href="./icon.svg"><circle cx='16' cy='16' r='14' fill='%237a0f22'/><circle cx='16' cy='16' r='9' fill='none' stroke='%23e9d08a' stroke-width='2'/></svg>">
+<link rel="stylesheet" href="/src/table/style.css">
+</head>
+<body>
+<canvas id="scene" aria-hidden="true"></canvas>
+<div id="labels"></div>
+<header id="bar" hidden>
+  <p id="say" role="status" aria-live="polite"></p>
+  <nav><button id="b-history" aria-expanded="false">History</button><button id="b-advice" aria-expanded="false">Advice</button><button id="b-rules">Cards</button><button id="b-look" aria-expanded="false">Look</button><button id="b-pace" aria-pressed="false">Faster</button><button id="b-new">New game</button></nav>
+</header>
+<aside id="history" hidden aria-label="What has happened"><ol></ol></aside>
+<aside id="advice" hidden aria-label="Advice"></aside>
+<aside id="looks" hidden aria-label="Look of the cards and table"><fieldset class="looks"><legend>Look</legend></fieldset></aside>
+<section id="panel" hidden aria-label="Your move"></section>
+<section id="start">
+  <nav id="site" aria-label="Pages"><a href="./">Introduction</a><a href="assess.html">Assess a real game</a><a href="results.html">Results</a><a href="credits.html">Credits</a></nav>
+  <h1>How Much of Love Letter Is Luck?</h1>
+  <p>Get your letter to the Princess. Each turn you draw a card and play one of your two, trying to knock out your rivals or hold the highest card when the deck runs out.</p>
+  <form>
+    <fieldset id="f-mode"><legend>You are</legend></fieldset>
+    <fieldset id="f-rivals"><legend>Rivals</legend></fieldset>
+    <fieldset id="f-skill"><legend>How well they play</legend></fieldset>
+    <fieldset id="f-seats" hidden><legend>Who sits where</legend></fieldset>
+    <fieldset class="looks"><legend>Look</legend></fieldset>
+    <p id="goal"></p>
+    <button class="wax" id="deal" disabled>Setting the table…</button>
+  </form>
+</section>
+<script type="module" src="/src/table/main.js"></script>
+</body>
+</html>
