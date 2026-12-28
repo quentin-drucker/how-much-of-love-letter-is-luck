@@ -7,7 +7,7 @@ import { ground, groundOf, SETTING } from './grounds.js';
 import { makeToken, TOKEN } from '../art/token.js';
 
 const CW = 6.3, CH = 8.8, THICK = .05, FOV = 26, PITCH = 50 * Math.PI / 180;  // centimeters
-const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches, KEYS = matchMedia('(hover: hover)').matches ? 40 : 0;   // room below the hand for its key caps
 const UP = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
 const TURN = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 1, 0), Math.PI);
 const spin = a => new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0, 0, 1), a);
@@ -27,7 +27,7 @@ export async function makeTable(canvas, look) {
   const cards = Array.from({ length: 21 }, (_, id) => {
     const o = new THREE.Group(), body = new THREE.Group(), f = new THREE.Mesh(sheet, blank), b = new THREE.Mesh(sheet, blank), s = new THREE.Mesh(slab, edge);
     f.position.z = THICK / 2 + .004; b.position.z = -THICK / 2 - .004; b.quaternion.copy(TURN); s.castShadow = true; for (const m of [f, b, s]) m.receiveShadow = true;
-    body.add(f, b, s); o.add(body); scene.add(o); const c = { id, o, body, slab: s, value: null, up: false, tween: null, near: 0, pop: null }; f.userData.card = b.userData.card = s.userData.card = c; c.front = f; c.rear = b; return c;
+    body.add(f, b, s); o.add(body); scene.add(o); const c = { id, o, body, slab: s, value: null, up: false, tween: null, near: 0, pop: null }; o.userData.card = c; c.front = f; c.rear = b; return c;
   });
 
   // The look: how everything on the table is made. It can change at any moment of a game.
@@ -63,8 +63,8 @@ export async function makeTable(canvas, look) {
   const sway = c => c.body.rotation.set(lean.y * .16 * c.near, lean.x * .26 * c.near, 0);
 
   // What lies where. Everything on screen follows from this.
-  const T = { n: 2, deck: [...cards], aside: null, faceUp: [], seats: [], stage: null, selected: null, hover: null, show: true };
-  const reset = n => { T.n = n; for (const c of cards) see(c, null); T.deck = [...cards]; T.aside = null; T.faceUp = []; T.stage = T.selected = T.hover = null; T.show = false; for (const s of T.seats) for (const t of s.tokens) scene.remove(t); T.seats = Array.from({ length: n }, () => ({ hand: [], discard: [], tokens: [], out: false })); };
+  const T = { n: 2, deck: [...cards], aside: null, faceUp: [], seats: [], stage: null, selected: null, hover: null, drag: null, show: true };
+  const reset = n => { T.n = n; for (const c of cards) see(c, null); T.deck = [...cards]; T.aside = null; T.faceUp = []; T.stage = T.selected = T.hover = T.drag = null; T.show = false; for (const s of T.seats) for (const t of s.tokens) scene.remove(t); T.seats = Array.from({ length: n }, () => ({ hand: [], discard: [], tokens: [], out: false })); };
 
   let vw = 1, vh = 1, portrait = false, insets = { top: 0, bottom: 0 };
   const spot = p => {                          // center of a player's place on the cloth
@@ -74,7 +74,7 @@ export async function makeTable(canvas, look) {
     return { 1: [[0, -14.5]], 2: [[-14, -14.5], [14, -14.5]], 3: [[-26, -14.5], [0, -14.5], [26, -14.5]], 4: [[-28, 0], [-13, -14.5], [13, -14.5], [28, 0]], 5: [[-28, 0], [-26, -14.5], [0, -14.5], [26, -14.5], [28, 0]] }[r][p - 1];
   };
   const mid = () => portrait ? 13 : 0;
-  const handPx = () => portrait ? Math.min(190, vh * .23) : Math.min(320, vh * .325);
+  const handPx = () => portrait ? Math.min(230, vh * .26) : Math.min(320, vh * .32), low = () => vh - insets.panel - (portrait ? 8 : 18) - KEYS;
   const flat = (x, z, y = 0, up = true, turn = 0) => ({ pos: new THREE.Vector3(x, y + THICK, z), quat: UP.clone().multiply(spin(turn)).multiply(up ? new THREE.Quaternion() : TURN) });
   // Facing the player, sized and placed in screen pixels
   function facing(px, py, tall, turn = 0, up = true) {
@@ -83,7 +83,7 @@ export async function makeTable(canvas, look) {
   }
   function place(c) {
     if (T.show) { const i = c.id, a = (Math.min(i, 9) - 4.5) * .1; if (i < 10 && portrait) return facing(vw * (.14 + .18 * (i % 5)), vh * .09 + (i > 4 ? vw * .21 : 0) + vw * .06, vw * .33, ((i % 5) - 2) * -.04); return i < 10 ? facing(vw / 2 + (i - 4.5) * Math.min(vw * .083, 112), vh * .2 + Math.abs(i - 4.5) ** 2 * 3.2, Math.min(vh * .3, vw * .19), -a * .75) : flat(0, 400, 0, false); }
-    if (T.stage?.card === c) { const [x, y] = T.stage.at ?? [.5, portrait ? .67 : .45]; return facing(vw * x, vh * y, Math.min(vh * (portrait ? .34 : .37), vw * .8), 0, T.stage.up !== false); }
+    if (T.stage?.card === c) { const [x, y] = T.stage.at ?? [.5, portrait ? .67 : .45]; return facing(vw * x, vh * y, Math.min(vh * (T.stage.tall ?? (portrait ? .34 : .37)), vw * .8), 0, T.stage.up !== false); }
     let i = T.deck.indexOf(c);
     if (i >= 0) return flat(deckX(), mid(), (T.deck.length - 1 - i) * (THICK + .012), false, wobble(c.id, 1) * .5);
     if (T.aside === c) return flat(deckX() + (portrait ? 6.9 : 7.4), mid(), 0, false, -.05);
@@ -93,9 +93,8 @@ export async function makeTable(canvas, look) {
       if ((i = s.discard.indexOf(c)) >= 0) { const k = s.discard.length, left = p ? x - 1.2 : x - 6, room = p ? 9.2 : 15; return flat(left + i * Math.min(2.75, room / Math.max(1, k - 1)), z, .01 + i * .066, true, wobble(c.id, 3)); }
       if ((i = s.hand.indexOf(c)) >= 0) {
         if (p) return flat(x - 8.6 + i * (s.hand.length > 2 ? 1.2 : 2.2), z, .02 + i * .07, c.up, wobble(c.id, 4) + (i ? -.05 : .03));
-        const k = s.hand.length, h = portrait && k > 2 ? Math.min(handPx(), (vw - 20) / 3.15 * CH / CW) : handPx(), w = h * CW / CH, sel = T.selected === c, tall = sel ? portrait ? h * 1.1 : Math.min(vh * .5, vw * .8) : h * (T.hover === c ? 1.06 : 1);
-        const low = vh - insets.panel - (portrait ? 8 : 22);
-        return facing(vw / 2 + (i - (k - 1) / 2) * w * 1.05, low - tall / 2, tall, sel ? 0 : -(i - (k - 1) / 2) * .05, c.up);
+        const k = s.hand.length, h = portrait && k > 2 ? Math.min(handPx(), (vw - 20) / 3.15 * CH / CW) : handPx(), w = h * CW / CH, sel = T.selected === c, tall = h * (sel ? 1.1 : T.hover === c ? 1.04 : 1);
+        return facing(vw / 2 + (i - (k - 1) / 2) * w * 1.05, low() - tall / 2 - (sel ? h * .16 : 0), tall, sel ? 0 : -(i - (k - 1) / 2) * .05, c.up);
       }
     }
     return flat(0, 60, 0, false);
@@ -104,11 +103,12 @@ export async function makeTable(canvas, look) {
   const tokenPlace = (p, i) => { const [x, z] = spot(p); return p ? new THREE.Vector3(x - 10.6 + i * 2.15, 0, z + 6) : new THREE.Vector3(x - 11.4 - (i % 3) * 2.2, 0, z - .9 + Math.floor(i / 3) * 2.3); };
 
   // Motion
-  const live = new Set(); let dirty = true, pace = 1;
-  const run = (ms, step) => new Promise(done => { const t = { step, ms: Math.max(1, ms * pace), at: null, end: () => { live.delete(t); done(); } }; live.add(t); });
+  // Two clocks: the game's own, which the player can slow or stop, and real time for handling cards
+  const live = new Set(); let dirty = true, pace = 1, held = false, clock = 0, then = 0;
+  const run = (ms, step, real = false) => new Promise(done => { const t = { step, real, ms: Math.max(1, ms), at: null, end: () => { live.delete(t); done(); } }; live.add(t); });
   const ease = t => t < .5 ? 4 * t ** 3 : 1 - (2 - 2 * t) ** 3 / 2;
-  function fly(c, ms, wait = 0) {
-    const to = place(c), from = { pos: c.o.position.clone(), quat: c.o.quaternion.clone(), near: c.near }, near = +(!!to.near && !T.show);
+  function fly(c, ms, real = false) {
+    if (T.drag === c) return; const wait = 0, to = place(c), from = { pos: c.o.position.clone(), quat: c.o.quaternion.clone(), near: c.near }, near = +(!!to.near && !T.show);
     const far = from.pos.distanceTo(to.pos), turn = from.quat.angleTo(to.quat);
     if (c.to && c.to.pos.distanceTo(to.pos) < .01 && c.to.quat.angleTo(to.quat) < .01) return c.moving;
     c.to = to; if (c.tween) c.tween.stop(); const lift = calm || to.near ? 0 : Math.min(9, far * .16) + (turn > 1 ? 4.5 : 0); let stopped = false;
@@ -118,9 +118,11 @@ export async function makeTable(canvas, look) {
       if (stopped) return true; const k = ease(Math.max(0, Math.min(1, (t * total - wait) / Math.max(1, ms))));
       c.o.position.lerpVectors(from.pos, to.pos, k); c.o.position.y += Math.sin(k * Math.PI) * lift; c.o.quaternion.slerpQuaternions(from.quat, to.quat, k); c.near = from.near + (near - from.near) * k; raise(c); sway(c);
       if (t >= 1 && c.tween === mine) c.tween = null;
-    });
+    }, real);
   }
-  const arrange = (ms = 420) => Promise.all(cards.map(c => fly(c, ms)));
+  const arrange = (ms = 420, real) => Promise.all(cards.map(c => fly(c, ms, real)));
+  // A card in the player's fingers: it follows at once and swings with the movement
+  function hold(c, px, py, swing = 0) { c.tween?.stop(); c.tween = c.to = null; const to = facing(px, py, handPx() * 1.08, Math.max(-.35, Math.min(.35, -swing * .25)), true); c.o.position.copy(to.pos); c.o.quaternion.slerp(to.quat, .35); c.near = 1; c.slab.castShadow = false; raise(c); sway(c); dirty = true; }
   const wait = ms => run(ms, () => {});
 
   async function dropToken(p, delay = 0) {
@@ -155,7 +157,7 @@ export async function makeTable(canvas, look) {
   // Camera: as close as the places, the ribbon on top and the hand below allow
   function fit() {
     vw = innerWidth; vh = innerHeight; portrait = vw < vh * 1.05; const small = vw <= 800;
-    insets = { top: small ? 126 : 72, panel: portrait ? 138 : 0 }; insets.bottom = handPx() * 1 + insets.panel + (portrait ? 14 : 26);
+    insets = { top: small ? 126 : 72, panel: portrait ? 62 : 0 }; insets.bottom = handPx() + insets.panel + KEYS + (portrait ? 14 : 22);
     renderer.setSize(vw, vh, false); camera.aspect = vw / vh; camera.clearViewOffset();
     const pts = [[-1, 0], [1, 0]].flatMap(([s]) => [...Array(T.n).keys()].flatMap(p => { const [x, z] = spot(p); return [new THREE.Vector3(x + s * (portrait ? 12.6 : 11.4), 0, z - (p ? 6.6 : 4.6)), new THREE.Vector3(x + s * (p ? 11.4 : 14), 0, z + (p ? 7 : 4.8))]; })), box = { l: 0, r: 0, t: 0, b: 0 };
     for (let d = 40; d < 400; d += 2) {
@@ -172,18 +174,24 @@ export async function makeTable(canvas, look) {
   const pileAt = k => { const x = deckX() + (k ? portrait ? 6.9 : 7.4 : 0); return toScreen(x, mid() + 5.6); };
   const labelAt = p => { const [x, z] = spot(p); return toScreen(p ? x - 11 : x - (portrait ? 11 : 20), p || portrait ? z - 6.4 : z - 4.4); };
 
+  // Where the hand's key caps, the prompt over the player's place, and the place itself are on screen
+  const handAt = (i, k) => { const h = portrait && k > 2 ? Math.min(handPx(), (vw - 20) / 3.15 * CH / CW) : handPx(); return [vw / 2 + (i - (k - 1) / 2) * h * CW / CH * 1.05, low()]; }, handTop = () => low() - handPx();
+  const hintAt = () => { const [x, z] = spot(0); return toScreen(portrait ? x + 13 : x, z - 6); };
+  const overPlace = (px, py) => { const [x, z] = spot(0), [l, t] = toScreen(x - 14, z - 6), [r, b] = toScreen(x + 14, z + 6); return px > l && px < r && py > t && py < b; };
+
   const ray = new THREE.Raycaster();
-  const at = (px, py) => { ray.setFromCamera(new THREE.Vector2(px / vw * 2 - 1, 1 - py / vh * 2), camera); return ray.intersectObjects(cards.map(c => c.o), true)[0]?.object.userData.card ?? null; };
+  const at = (px, py) => { ray.setFromCamera(new THREE.Vector2(px / vw * 2 - 1, 1 - py / vh * 2), camera); let o = ray.intersectObjects(cards.map(c => c.o), true)[0]?.object; while (o && !o.userData.card) o = o.parent; return o?.userData.card ?? null; };   // raised layers belong to their card
   const seatAt = (px, py) => { ray.setFromCamera(new THREE.Vector2(px / vw * 2 - 1, 1 - py / vh * 2), camera); const h = new THREE.Vector3(); if (!ray.ray.intersectPlane(new THREE.Plane(new THREE.Vector3(0, 1, 0), 0), h)) return -1; for (let p = 1; p < T.n; p++) { const [x, z] = spot(p); if (Math.abs(h.x - x) < 11.4 && Math.abs(h.z - z) < 7) return p; } return -1; };
 
   renderer.setAnimationLoop(now => {
+    const dt = Math.min(100, now - then); then = now; if (!held) clock += dt / pace;
     const leaning = Math.abs(lean.tx - lean.x) + Math.abs(lean.ty - lean.y) > .002 && cards.some(c => c.near > 0);
     if (!live.size && !dirty && !leaning) return; dirty = false; if (leaning) { lean.x += (lean.tx - lean.x) * .14; lean.y += (lean.ty - lean.y) * .14; for (const c of cards) if (c.near) sway(c); }
-    for (const t of [...live]) { t.at ??= now; const k = Math.min(1, (now - t.at) / t.ms); if (t.step(k) || k >= 1) t.end(); }
+    for (const t of [...live]) { const time = t.real ? now : clock; t.at ??= time; const k = Math.min(1, (time - t.at) / t.ms); if (t.step(k) || k >= 1) t.end(); }
     renderer.render(scene, camera); if (live.size === 0) dirty = false;
   });
   await setLook(look);
-  return { setLook, tilt, layers: v => art.layers?.(v), get art() { return art.faces; }, get guide() { return art.guide; }, T, cards, reset, see, arrange, fly, wait, dropToken, halt, thread, unthread, light, fit, labelAt, pileAt, at, seatAt, refresh: () => { dirty = true; }, setPace: x => { pace = x; } };
+  return { setLook, tilt, layers: v => art.layers?.(v), get art() { return art.faces; }, get guide() { return art.guide; }, T, cards, reset, see, arrange, fly, wait, dropToken, halt, thread, unthread, light, fit, labelAt, pileAt, at, seatAt, refresh: () => { dirty = true; }, setPace: x => { pace = x; }, setHeld: x => { held = x; }, hold, handAt, handTop, hintAt, overPlace, isPortrait: () => portrait };
 }
 
 function cardShapes() {

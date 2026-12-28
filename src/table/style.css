@@ -10,7 +10,7 @@
 * { box-sizing: border-box; }
 [hidden] { display: none !important; }
 html, body { height: 100%; margin: 0; overflow: hidden; background: var(--cloth); color: var(--ink); font: 18px/1.4 var(--text); }
-#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: manipulation; }
+#scene { position: fixed; inset: 0; width: 100%; height: 100%; display: block; touch-action: none; } .dragging, .dragging * { cursor: grabbing !important; user-select: none; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
 :focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
@@ -41,7 +41,9 @@ nav button:hover, nav button[aria-expanded=true], nav button[aria-pressed=true] 
 /* Choices */
 #panel { position: fixed; right: 20px; bottom: 20px; width: min(390px, calc(50vw - 200px)); padding: 16px 18px 18px; background: linear-gradient(170deg, var(--paper), var(--paper-deep)); box-shadow: 0 10px 34px rgb(0 0 0 / .5); border-radius: 2px 12px 2px 12px; }
 #panel.center { right: auto; left: 50%; translate: -50% 0; bottom: 24px; width: min(520px, calc(100vw - 24px)); text-align: center; }
-#panel.small { width: auto; }
+#panel.small { width: max-content; right: auto; left: 50%; translate: -50% 0; bottom: 24px; text-align: center; }
+#panel.ask { width: 400px; left: calc(50% - 66px); right: auto; bottom: auto; top: 47%; translate: 0 -50%; padding: 18px 22px 20px; } #panel.ask p:last-child { margin: 0; } #panel:focus { outline: none; }
+.close { position: absolute; right: -12px; top: -12px; width: 40px; height: 40px; border-radius: 50%; border: 0; background: #b5534f; color: #fff6e4; font-size: 23px; line-height: 1; box-shadow: 0 2px 6px rgb(0 0 0 / .4); } .close:hover { background: #a03f3b; }
 #panel h2 { margin: 0 0 4px; font: 30px/1.1 var(--title); }
 #panel p { margin: 0 0 10px; }
 .choices { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 12px; }
@@ -57,6 +59,23 @@ nav button:hover, nav button[aria-expanded=true], nav button[aria-pressed=true] 
 .plain { background: none; border: 0; padding: 8px 12px; text-decoration: underline; text-underline-offset: 3px; }
 #panel table { width: 100%; border-collapse: collapse; margin: 0 0 14px; text-align: left; } #panel td, #panel th { padding: 4px 8px; border-top: 1px solid rgb(90 60 30 / .25); font-weight: 400; } #panel th { border: 0; color: var(--ink-soft); }
 #panel td:last-child, #panel th:last-child { text-align: right; } #panel tr.won td { font-weight: 700; }
+
+/* A key cap in the material of each look: it always means "press this key" */
+kbd { --cap: var(--paper); --cap-ink: var(--ink); --cap-edge: var(--line); display: inline-block; min-width: 1.75em; padding: 0 .42em; font: 700 15px/1.6 var(--text); font-variant-numeric: lining-nums; text-align: center; color: var(--cap-ink); background: var(--cap); border: 1.5px solid var(--cap-edge); border-radius: 5px; box-shadow: 0 2.5px 0 var(--cap-edge); }
+[data-look=paper] kbd { --cap: #fff3dc; --cap-ink: #232a55; --cap-edge: #f3b64a; border-radius: 9px; box-shadow: 0 2.5px 0 #e4573f; }
+[data-look=print] kbd { --cap: #eef0ea; --cap-ink: #14264a; --cap-edge: #14264a; border-width: 2px; border-radius: 0; box-shadow: 3px 3px 0 #d9798f; }
+[data-look=glass] kbd { --cap: linear-gradient(160deg, #ffd873, #f0962a); --cap-ink: #1a1020; --cap-edge: #17151d; border-width: 2.5px; border-radius: 3px; box-shadow: 0 0 9px rgb(255 181 46 / .55); }
+[data-look=stitch] kbd { --cap: #f8f2e2; --cap-ink: #8d2036; --cap-edge: #a8182c; border-style: dashed; border-radius: 7px; box-shadow: 0 0 0 3px #f8f2e2, 0 3px 6px rgb(0 0 0 / .4); }
+#hand button { position: fixed; left: 0; top: 0; background: none; border: 0; padding: 0 10px 4px; } #hand kbd { font-size: 19px; transition: translate .12s; } #hand button:hover kbd { translate: 0 -2px; } #hand button[aria-pressed=true] kbd { background: var(--gold); color: var(--ink); translate: 0 -4px; } #hand .off { opacity: .4; }
+#hint { position: fixed; left: 0; top: 0; white-space: nowrap; } #hint.plain-hint { padding: 3px 16px 4px; background: var(--gold); color: var(--ink); border-radius: 3px; font-size: 17px; pointer-events: none; } #hint .wax { font-size: 18px; min-height: 42px; padding: 6px 18px; }
+.pick-one kbd { margin-right: 4px; } .wax kbd { margin-left: 6px; font-size: 13px; } .pick-one[aria-pressed=true] kbd { opacity: .7; }
+.dragging #hint, .dragging .pile, body:has(#panel.ask:not([hidden])) .seat:first-child { visibility: hidden; }
+#tempo { position: fixed; right: 16px; bottom: 16px; display: flex; align-items: center; gap: 6px 14px; padding: 7px 14px; background: var(--tag); color: var(--tag-ink); border: 1px solid color-mix(in srgb, var(--gold) 40%, transparent); border-radius: 3px; font-size: 16px; }
+#tempo button { background: none; border: 1px solid color-mix(in srgb, var(--gold) 55%, transparent); border-radius: 3px; padding: 4px 11px; white-space: nowrap; } #tempo button:hover, .paused #b-pause { background: var(--gold); color: var(--ink); } #tempo label { display: flex; align-items: center; gap: 8px; } #tempo input { width: 118px; accent-color: var(--gold); margin: 0; } #tempo output { min-width: 2.7em; font-variant-numeric: lining-nums tabular-nums; } #tempo kbd { font-size: 12px; margin-left: 4px; }
+.full svg { vertical-align: -3px; margin-right: 6px; } #site .full { background: none; border: 0; padding: 0; margin-left: auto; text-decoration: underline; text-underline-offset: 3px; font-size: inherit; color: inherit; } #site .full:hover { background: none; color: inherit; }
+#keys { margin: 0 0 12px; font-size: 16.5px; } #keys summary { cursor: pointer; } #keys p { margin: 6px 0; } #goal + #keys { margin-top: -8px; }
+@media (hover: hover) { .by-touch { display: none; } }
+@media not all and (hover: hover) { .by-key, kbd { display: none !important; } #hand button { opacity: 0; pointer-events: none; } #hand button:focus-visible { opacity: 1; } }
 
 #history, #advice { position: fixed; right: 16px; top: 62px; width: min(360px, calc(100vw - 32px)); max-height: calc(100vh - 480px); min-height: 180px; overflow: auto; background: var(--paper); padding: 10px 16px; font-size: 16.5px; box-shadow: 0 10px 34px rgb(0 0 0 / .5); }
 #history ol { list-style: none; margin: 0; padding: 0; } #history li { padding: 2px 0; } #history li.round { font: 22px var(--title); margin-top: 8px; border-bottom: 1px solid #b99c68; }
@@ -93,4 +112,6 @@ fieldset label:has(input:checked) { background: var(--ink); color: var(--paper);
   .seat { font-size: 13px; padding: 0 6px 1px; gap: 5px; } .seat b { font-size: 16px; }
   #panel, #panel.center { left: 8px; right: 8px; bottom: 8px; width: auto; translate: none; padding: 10px 12px 12px; } #panel h2 { font-size: 24px; } #panel p { margin-bottom: 6px; } .choices { margin-bottom: 8px; }
   #history, #advice { top: 96px; max-height: 50vh; } #advice { top: 128px; max-height: 42vh; } #deal { position: sticky; bottom: 0; } #start { padding: 18px; bottom: 12px; }
+  #panel.ask, #panel.small { left: 8px; right: 8px; top: auto; bottom: 8px; width: auto; translate: none; padding: 14px 14px 16px; z-index: 2; } #panel.small { bottom: 62px; } #panel.center { z-index: 2; } .close { right: 2px; top: -18px; }
+  #tempo { left: 8px; right: 8px; bottom: 8px; justify-content: space-between; padding: 6px 10px; font-size: 15px; } #tempo label { flex: 1; } #tempo input { flex: 1; width: 40px; min-width: 40px; } .pick-one { min-height: 44px; } nav .full span { display: none; } nav .full svg { margin: 0; } #site .full span { display: inline; } #hint { font-size: 16px; } #hint.plain-hint { padding: 1px 10px 2px; font-size: 15px; }
 }

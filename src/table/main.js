@@ -17,7 +17,7 @@ const SKILL = {
 // Who can sit at a table you watch
 const STYLES = { tuned: 'Evolved mix', sharp: 'Looks ahead', balanced: 'Balanced', aggressive: 'Aggressive', defensive: 'Defensive', highCard: 'Greedy', lowProfile: 'Low-profile', spyHunter: 'Spy-chasing', casual: 'Casual', random: 'Random' };
 const query = new URLSearchParams(location.search), saved = JSON.parse(localStorage.getItem('table') ?? '{}');
-let table, T, g, names, bots, random, events = [], session = 0, faster = !!saved.faster, hurry = false, ask = null, watching = false, styles = [], paused = false, resume = null;
+let table, T, g, names, bots, random, events = [], session = 0, speed = saved.speed ?? (saved.faster ? 2 : 1), hurry = false, ask = null, watching = false, styles = [], paused = false;
 const sees = p => watching || p === ME, tells = e => tell(e, names, watching ? -1 : ME);
 
 // ---- start screen
@@ -35,13 +35,12 @@ form.addEventListener('submit', e => { e.preventDefault(); const rivals = +form.
 const remember = o => { Object.assign(saved, o); localStorage.setItem('table', JSON.stringify(saved)); };
 
 // ---- small helpers
-const pace = () => table.setPace(hurry ? .12 : faster ? .5 : 1);
+const pace = () => table.setPace(hurry ? Math.min(.12, 1 / speed) : 1 / speed);
 const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
 function say(text, log = true) { if (!text) return; $('#say').textContent = text; if (log) { $('#history ol').append(el('li', { textContent: text })); $('#history').scrollTop = 1e6; } }
 const readTime = text => 550 + text.length * 26;
 async function tellIt(e, extra = 0) { const t = tells(e); say(t); await table.wait(readTime(t) + extra); }
-function panel(...kids) { const p = $('#panel'); p.replaceChildren(...kids); p.hidden = !kids.length; p.classList.remove('center', 'small'); return p; }
-const cardButton = (v, extra) => Object.assign(el('button', { type: 'button', className: 'pick-one', ...extra }), { innerHTML: `<i>${v}</i> ${NAMES[v]}` });
+function panel(...kids) { const p = $('#panel'); p.replaceChildren(...kids); p.hidden = !kids.length; p.classList.remove('center', 'ask', 'small'); return p; }
 const viewCard = v => view(table.art[v], NAMES[v], table.layers(v));
 
 // ---- name tags
@@ -64,7 +63,7 @@ function updateTags() {
 // ---- showing what happened. Every event arrives already stripped of what this player may not see.
 const seat = p => T.seats[p], fromDeck = () => T.deck.shift();
 const take = (p, value) => {                   // which card leaves a hand: ours by its face, a rival's at random, as no one can tell
-  const h = seat(p).hand; let i = sees(p) ? h.findLastIndex(c => c.value === value) : Math.floor(Math.random() * h.length); if (i < 0) i = 0;
+  const h = seat(p).hand; let i = T.selected?.value === value && h.includes(T.selected) ? h.indexOf(T.selected) : sees(p) ? h.findLastIndex(c => c.value === value) : Math.floor(Math.random() * h.length); if (i < 0) i = 0;
   const [c] = h.splice(i, 1); table.see(c, value); c.up = true; return c;
 };
 const busy = on => $('#labels').classList.toggle('busy', on);     // a card held up covers the middle
@@ -87,7 +86,7 @@ const show = {
   async play(e) {
     const p = e.player, c = take(p, e.card); T.selected = null; T.stage = { card: c }; busy(true); const text = tells(e); say(text);
     await table.arrange(430); if (e.target != null && e.target !== p) table.thread(p, e.target);
-    await table.wait((p ? 700 : 100) + readTime(text)); T.stage = null; busy(false); seat(p).discard.push(c); if (e.card === 4) shown.shield[p] = 1; updateTags(); await table.arrange(420);
+    await table.wait(p || watching ? 700 + readTime(text) : 500); T.stage = null; busy(false); seat(p).discard.push(c); if (e.card === 4) shown.shield[p] = 1; updateTags(); await table.arrange(420);
   },
   async guess(e) { await tellIt(e, 250); table.unthread(); },
   async peek(e) { await reveal(e, e.target, e.secret, 700); },
@@ -140,55 +139,64 @@ async function counsel() {
   for (let k = 0; k < 10; k++) { await new Promise(r => setTimeout(r)); if (id !== thinking) return; const best = a.run(200); list.replaceChildren(...best.slice(0, 4).map(o => chance(describe(o.move, v.phase === CHANCELLOR, names), o.win))); note.textContent = `Your chance to win the round, over ${a.deals.toLocaleString('en-US')} imagined deals.`; }
 }
 
-// ---- the player's own move
+// ---- the player's own move: lift a card, put it on the table, then say how to use it
+const keycap = k => el('kbd', { textContent: k }), sign = matchMedia('(hover: hover)').matches;
+const act = (label, key, onclick, props) => el('button', { type: 'button', className: 'pick-one', onclick, ...props }, ...key == null ? [] : [keycap(key)], ' ', label);
+function drawHand() {                          // the key caps under the hand double as its buttons
+  const box = $('#hand'), hand = ask && !ask.open ? seat(ME).hand : [];
+  box.replaceChildren(...hand.map((c, i) => { const b = el('button', { type: 'button', ariaPressed: String(T.selected === c), ariaLabel: `${NAMES[c.value]}, card ${i + 1} of ${hand.length}`, onclick: () => lift(c) }, keycap(i + 1)); b.classList.toggle('off', !ask.can(c)); return b; }));
+  const h = $('#hint'), c = T.selected; h.hidden = !hand.length; h.classList.toggle('plain-hint', !c);
+  if (hand.length) h.replaceChildren(c ? el('button', { type: 'button', className: 'wax', onclick: () => put(c) }, `${ask.keep ? 'Keep' : 'Play'} the ${NAMES[c.value]}`, ' ', keycap('Enter')) : ask.prompt);
+  placeHand();
+}
+function placeHand() {
+  const k = $('#hand').children; [...k].forEach((b, i) => { const [x, y] = table.handAt(i, k.length); b.style.transform = `translate(${x}px, ${y + 5}px) translateX(-50%)`; });
+  const h = $('#hint'), [x, y] = table.hintAt(); h.style.transform = `translate(${x}px, ${y}px) translate(${table.isPortrait() ? '-100%' : '-50%'}, -50%)`;
+}
+function lift(c) { if (!ask || ask.open) return; if (!ask.can(c)) return say(ask.refuse, false); T.selected = T.selected === c ? null : c; table.arrange(200, true); drawHand(); }
+function put(c, onto) { if (!ask || ask.open) return; if (!ask.can(c)) { table.arrange(260, true); return say(ask.refuse, false); } T.selected = c; ask.put(c, onto); }
+// The popup beside the card. choices answer to their keys; closing it takes the card back.
+function popup(c, title, kids, keys, main) {
+  ask.open = keys; ask.main = main; T.selected = c; const up = table.isPortrait(); T.stage = { card: c, at: up ? [.5, .43] : [.5 - 212 / innerWidth, .47], tall: up ? .19 : .44 }; table.arrange(280, true); busy(true); drawHand();
+  const x = el('button', { type: 'button', className: 'close', textContent: '×', ariaLabel: 'Take the card back', title: 'Take the card back (Backspace)', onclick: back });
+  const p = panel(x, el('h2', { textContent: title }), ...kids); p.classList.add('ask'); (main ?? p).focus({ preventScroll: true });
+}
+function back() { if (!ask?.open) return; ask.open = ask.main = ask.target = null; T.stage = T.selected = null; busy(false); aimable([]); panel(); table.arrange(260, true); drawHand(); }
+const aimable = (qs, target) => tags.forEach((t, p) => { t.classList.toggle('pick', qs.length > 1 && qs.includes(p)); t.classList.toggle('chosen', target === p); });
 function choose() {
   return new Promise(done => {
-    const moves = g.legalMoves(), hand = seat(ME).hand, playable = new Set(moves.map(m => m & 15)); let card = null, target = null, guess = null;
-    const finish = m => { ask = null; tags.forEach(t => { t.classList.remove('pick', 'chosen'); t.tabIndex = -1; }); panel(); done(m); };
-    if (g.phase === CHANCELLOR) return chancellor(moves, finish);
-    const targetsOf = c => [...new Set(moves.filter(m => (m & 15) === c).map(m => m >> 4 & 15))].filter(q => q !== NOBODY);
-    const forced = moves.length === 1 && playable.has(8) && hand.some(c => c.value === 5 || c.value === 7);
-    const pick = c => { if (!playable.has(c.value)) return; if (T.selected === c) { T.selected = null; card = null; } else { T.selected = c; card = c.value; } guess = null; const q = card == null ? [] : targetsOf(card); target = q.length === 1 ? q[0] : null; table.arrange(260); draw(); };
-    const aim = q => { if (card == null || !targetsOf(card).includes(q)) return; target = q; draw(); };
-    const draw = () => {
-      const qs = card == null ? [] : targetsOf(card), needs = qs.length > 0, name = q => q === ME ? 'Yourself' : names[q];
-      tags.forEach((t, p) => { t.classList.toggle('pick', qs.length > 1 && qs.includes(p)); t.classList.toggle('chosen', needs && target === p); });
-      const kids = [];
-      if (card == null) {
-        kids.push(el('h2', { textContent: 'Your turn' }), el('p', { textContent: forced ? `You hold the ${NAMES[hand.find(c => c.value !== 8).value]}, so you must play the Countess.` : 'Choose a card to play.' }));
-        const row = el('div', { className: 'choices' }); for (const c of hand) { const b = cardButton(c.value, { disabled: !playable.has(c.value) }); b.onclick = () => pick(c); row.append(b); } kids.push(row);
-      } else {
-        kids.push(el('h2', { textContent: `Play the ${NAMES[card]}` }));
-        if (card === 9) kids.push(el('p', { textContent: 'Playing the Princess puts you out of the round.' }));
-        if (needs && qs.length > 1) { kids.push(el('p', { textContent: 'On whom?' })); const row = el('div', { className: 'choices' }); for (const q of qs) { const b = el('button', { type: 'button', className: 'pick-one', textContent: name(q), ariaPressed: String(q === target) }); b.onclick = () => aim(q); row.append(b); } kids.push(row); }
-        else if (needs && target === ME) kids.push(el('p', { textContent: 'Everyone else is protected, so you must choose yourself.' }));
-        else if (needs) kids.push(el('p', { textContent: `On ${names[target]}${g.n > 2 ? ', the only player you can choose' : ''}.` }));
-        else if ([1, 2, 3, 7].includes(card)) kids.push(el('p', { textContent: 'Everyone else is protected, so it will have no effect.' }));
-        if (card === 1 && needs) { kids.push(el('p', { textContent: 'Which card do they hold?' })); const row = el('div', { className: 'choices nine' }); for (let v = 0; v < 10; v++) if (v !== 1) { const b = cardButton(v, { ariaPressed: String(v === guess) }); b.onclick = () => { guess = v; draw(); }; row.append(b); } kids.push(row); }
-        const ready = (!needs || target != null) && (card !== 1 || !needs || guess != null), go = el('button', { type: 'button', className: 'wax', disabled: !ready, textContent: card === 1 && ready && needs ? `Name the ${NAMES[guess]}` : `Play the ${NAMES[card]}` });
-        go.onclick = () => finish(move(card, needs ? target : NOBODY, guess ?? 0)); const undo = el('button', { type: 'button', className: 'plain', textContent: 'Other card' }); undo.onclick = () => pick(T.selected);
-        kids.push(go, undo, reader(card));
-      }
-      const had = $('#panel').contains(document.activeElement) ? document.activeElement.textContent : null; panel(...kids); if (had) ([...$('#panel').querySelectorAll('button:not(:disabled)')].find(b => b.textContent === had) ?? $('#panel').querySelector('button:not(:disabled)'))?.focus();
+    const moves = g.legalMoves(), hand = seat(ME).hand, playable = new Set(moves.map(m => m & 15));
+    const finish = m => { ask = null; aimable([]); T.stage = null; busy(false); panel(); drawHand(); if (paused) setPaused(false); done(m); };
+    if (g.phase === CHANCELLOR) return keepOne(moves, finish);
+    const targetsOf = c => [...new Set(moves.filter(m => (m & 15) === c).map(m => m >> 4 & 15))].filter(q => q !== NOBODY).sort((a, b) => (a === ME) - (b === ME));
+    const royal = hand.find(c => c.value === 5 || c.value === 7), forced = !playable.has(royal?.value) && playable.has(8) && royal;
+    const use = (c, onto) => {
+      const v = c.value, qs = targetsOf(v); let target = qs.includes(onto) && onto !== ME ? onto : qs.length === 1 && qs[0] !== ME ? qs[0] : null;
+      const go = guess => finish(move(v, target ?? NOBODY, guess ?? 0)), confirm = (text, f) => { const b = press(`Play the ${NAMES[v]}`); b.append(' ', keycap('Enter')); b.onclick = f; popup(c, `Play the ${NAMES[v]}`, [el('p', { textContent: text }), b], {}, b); };
+      if (v === 9) return confirm('Playing the Princess puts you out of the round.', () => go());
+      if (!qs.length) return [1, 2, 3, 7].includes(v) ? confirm('Everyone else is protected, so it will have no effect.', () => go()) : go();
+      if (qs.length === 1 && qs[0] === ME) return confirm('Everyone else is protected, so you must choose yourself.', () => { target = ME; go(); });
+      const aim = q => { if (!qs.includes(q)) return; target = q; if (v === 1) draw(); else go(); };
+      const draw = () => {
+        const keys = {}, kids = [];
+        if (qs.length > 1) kids.push(el('p', { textContent: 'On whom?' }), el('div', { className: 'choices' }, ...qs.map((q, i) => { if (target == null) keys[i + 1] = () => aim(q); return act(q === ME ? 'Yourself' : names[q], target == null ? i + 1 : null, () => aim(q), { ariaPressed: String(q === target) }); })));
+        else kids.push(el('p', { textContent: `On ${names[target]}.` }));
+        if (v === 1) kids.push(el('p', { textContent: 'Which card do they hold?' }), el('div', { className: 'choices nine' }, ...NAMES.map((t, x) => x).filter(x => x !== 1).map(x => { if (target != null) keys[x] = () => go(x); return act(NAMES[x], x, () => go(x), { disabled: target == null }); })));
+        popup(c, `Play the ${NAMES[v]}`, kids, keys); aimable(qs, target); ask.target = aim;
+      };
+      if (target != null && v !== 1) return go(); draw();
     };
-    ask = { pick, target: aim }; draw();
+    ask = { put: use, can: c => playable.has(c.value), refuse: forced ? `You hold the ${NAMES[royal.value]}, so you must play the Countess.` : '', prompt: forced ? 'You must play the Countess' : sign ? 'Drag a card here, or press 1 or 2' : 'Drag a card here' }; drawHand();
   });
 }
-const reader = v => { const b = press('Read card', 'plain'); b.onclick = () => viewCard(v); return b; };
-function chancellor(moves, finish) {
+function keepOne(moves, finish) {
   const hand = seat(ME).hand;
-  const pick = c => { T.selected = T.selected === c ? null : c; table.arrange(260); draw(); };
-  const draw = () => {
-    const kids = [el('h2', { textContent: 'Keep one card' })], c = T.selected;
-    if (!c) { const row = el('div', { className: 'choices' }); for (const x of hand) { const b = cardButton(x.value); b.onclick = () => pick(x); row.append(b); } kids.push(el('p', { textContent: `The other${hand.length > 2 ? 's go' : ' goes'} to the bottom of the deck.` }), row); }
-    else {
-      const ms = moves.filter(m => (m & 15) === c.value); kids[0].textContent = `Keep the ${NAMES[c.value]}`; if (ms.length > 1) kids.push(el('p', { textContent: 'Which of the others goes at the very bottom?' }));
-      for (const m of ms) { const low = m >> 8 & 15, b = el('button', { type: 'button', className: 'wax', textContent: ms.length > 1 ? `The ${NAMES[low]}` : `Keep the ${NAMES[c.value]}` }); b.style.marginRight = '8px'; b.onclick = () => finish(m); kids.push(b); }
-      const u = el('button', { type: 'button', className: 'plain', textContent: 'Other card' }); u.onclick = () => pick(c); kids.push(u, reader(c.value));
-    }
-    panel(...kids);
+  const use = c => {
+    const ms = moves.filter(m => (m & 15) === c.value), keys = {};
+    if (ms.length === 1) { const b = press(`Keep the ${NAMES[c.value]}`); b.append(' ', keycap('Enter')); b.onclick = () => finish(ms[0]); return popup(c, `Keep the ${NAMES[c.value]}`, [el('p', { textContent: `The other${hand.length > 2 ? 's go' : ' goes'} to the bottom of the deck.` }), b], keys, b); }
+    popup(c, `Keep the ${NAMES[c.value]}`, [el('p', { textContent: 'The others go to the bottom of the deck. Which one goes at the very bottom?' }), el('div', { className: 'choices' }, ...ms.map((m, i) => { keys[i + 1] = () => finish(m); return act(`The ${NAMES[m >> 8 & 15]}`, i + 1, keys[i + 1]); }))], keys);
   };
-  ask = { pick }; draw();
+  ask = { keep: true, put: use, can: () => true, prompt: sign ? `Keep one: drag it here, or press 1${hand.length > 2 ? ', 2 or 3' : ' or 2'}` : 'Keep one: drag it here' }; drawHand();
 }
 const press = (text, className = 'wax') => el('button', { type: 'button', className, textContent: text });
 function summary(over) {
@@ -204,9 +212,9 @@ function summary(over) {
 
 // ---- the game
 async function play(n, skill, seats) {
-  table.halt(); watching = !!seats; styles = seats ?? []; paused = false; resume?.(); resume = null; chances = [];
+  table.halt(); watching = !!seats; styles = seats ?? []; step = false; setPaused(false); $('#tempo').hidden = false; chances = [];
   const id = ++session, seed = query.has('seed') ? +query.get('seed') : crypto.getRandomValues(new Uint32Array(1))[0];
-  g = new Game(n, seed); names = (watching ? [HOST, ...CAST.slice(1)] : CAST).slice(0, n); random = rng(seed ^ 0x5bd1e995); bots = names.map((_, p) => watching ? styles[p] === 'sharp' ? thinker(1000) : PLAYERS[styles[p]] : p ? SKILL[skill][2](p) : null); events = []; last = null; hurry = false; ask = null;
+  g = new Game(n, seed); names = (watching ? [HOST, ...CAST.slice(1)] : CAST).slice(0, n); random = rng(seed ^ 0x5bd1e995); bots = names.map((_, p) => watching ? styles[p] === 'sharp' ? thinker(1000) : PLAYERS[styles[p]] : p ? SKILL[skill][2](p) : null); events = []; last = null; hurry = false; ask = null; $('#hand').replaceChildren(); $('#hint').hidden = true;
   g.onEvent = e => events.push(watching ? e : redact(e, ME)); Object.assign(shown, { tokens: Array(n).fill(0), shield: Array(n).fill(0), turn: -1 });
   $('#b-advice').textContent = watching ? 'Chances' : 'Advice'; $('#start').hidden = true; $('#bar').hidden = false; $('#history ol').replaceChildren(); panel(); table.reset(n); pace(); table.fit(); makeTags();
   while (id === session) {
@@ -214,20 +222,25 @@ async function play(n, skill, seats) {
     if (g.phase === ROUND_OVER) { if (g.round) await summary(false); if (id !== session) return; g.startRound(); }
     else if (!watching && g.turn === ME) { const m = await choose(); if (id !== session) return; g.act(m); }
     else {
-      if (watching) { if ($('#panel').hidden) controls(); if (paused) await new Promise(r => { resume = r; }); if (id !== session) return; }
-      else if (!hurry && seat(ME).out && $('#panel').hidden) { const b = press('Skip to the end of the round'); b.onclick = () => { hurry = true; pace(); panel(); }; panel(el('p', { textContent: 'You are out until the next round.' }), b); }
+      if (step) { step = false; setPaused(true); }
+      if (!watching && !hurry && seat(ME).out && $('#panel').hidden) { const b = press('Skip to the end of the round'); b.onclick = () => { hurry = true; pace(); panel(); }; panel(el('p', { textContent: 'You are out until the next round.' }), b).classList.add('small'); }
       await table.wait(260); if (id !== session) return; g.act(bots[g.turn](g.view(g.turn), g.legalMoves(), random));
     }
     if (g.phase >= ROUND_OVER) panel();
     await drain(id);
   }
 }
-// Watching: hold the game, or let it go on by one card
-function controls() {
-  const b = press(paused ? 'Continue' : 'Pause'), go = () => { const r = resume; resume = null; r?.(); }, kids = [b]; b.onclick = () => { paused = !paused; controls(); if (!paused) go(); $('#panel button').focus(); };
-  if (paused) { const s = press('Next move', 'plain'); s.onclick = go; kids.push(s); } panel(...kids).classList.add('small');
-}
-function home() { session++; resume?.(); resume = null; fold('#advice', '#b-advice'); table.halt(); ask = null; panel(); $('#bar').hidden = true; $('#history').hidden = true; $('#b-history').ariaExpanded = 'false'; fold('#looks', '#b-look'); $('#labels').replaceChildren(); tags = []; $('#start').hidden = false; table.unthread(); table.light(-1); table.reset(2); showFan(); }
+// Speed and pause. Pausing stops the game's clock wherever it is; your own cards still move in your fingers.
+const SPEEDS = [.5, .75, 1, 1.5, 2, 3, 5, 8];
+let step = false;
+function setPaused(on) { paused = on; table.setHeld(on); $('#b-pause').replaceChildren(on ? 'Continue' : 'Pause', ...sign ? [' ', keycap('P')] : []); $('#b-step').hidden = !(on && watching); document.body.classList.toggle('paused', on); }
+function setSpeed(i) { i = Math.max(0, Math.min(SPEEDS.length - 1, i)); speed = SPEEDS[i]; $('#speed').value = i; $('#speed').ariaValueText = $('#tempo output').textContent = `${speed}×`; remember({ speed }); if (table) pace(); }
+$('#speed').oninput = e => setSpeed(+e.target.value); setSpeed(SPEEDS.indexOf(speed));
+$('#b-pause').onclick = () => setPaused(!paused); $('#b-step').onclick = () => { step = true; setPaused(false); };
+const full = () => document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen().catch(() => {});
+document.querySelectorAll('.full').forEach(b => { b.hidden = !document.fullscreenEnabled; b.title = 'F, and Esc to leave'; b.onclick = full; });
+document.addEventListener('fullscreenchange', () => document.querySelectorAll('.full').forEach(b => { b.lastChild.textContent = document.fullscreenElement ? 'Exit full screen' : 'Full screen'; b.ariaPressed = String(!!document.fullscreenElement); }));
+function home() { session++; setPaused(false); $('#tempo').hidden = true; fold('#advice', '#b-advice'); table.halt(); ask = null; T.stage = T.selected = null; panel(); drawHand(); $('#bar').hidden = true; $('#history').hidden = true; $('#b-history').ariaExpanded = 'false'; fold('#looks', '#b-look'); $('#labels').replaceChildren(); tags = []; $('#start').hidden = false; table.unthread(); table.light(-1); table.reset(2); showFan(); }
 function showFan() { T.show = true; table.cards.forEach((c, i) => { table.see(c, i < 10 ? i : null); }); table.fit(); }
 
 // ---- buttons, mouse and touch
@@ -238,22 +251,47 @@ $('#b-look').onclick = e => { others('#looks'); const h = $('#looks'); h.hidden 
 $('#looks').addEventListener('keydown', e => { if (e.key === 'Escape') { fold('#looks', '#b-look'); $('#b-look').focus(); } });
 $('#b-history').onclick = e => { others('#history'); const h = $('#history'); h.hidden = !h.hidden; e.currentTarget.ariaExpanded = String(!h.hidden); h.scrollTop = 1e6; };
 $('#b-rules').onclick = () => view(table.guide, 'What every card does, in short');
-const showPace = () => { $('#b-pace').ariaPressed = String(faster); };
-$('#b-pace').onclick = () => { faster = !faster; remember({ faster }); pace(); showPace(); }; showPace();
 $('#b-new').onclick = e => { const b = e.currentTarget; if (b.dataset.sure || g.phase === GAME_OVER) { delete b.dataset.sure; b.textContent = 'New game'; return home(); } b.dataset.sure = 1; b.textContent = 'End this game?'; setTimeout(() => { delete b.dataset.sure; b.textContent = 'New game'; }, 3500); };
-const canvas = $('#scene');
+const canvas = $('#scene'), mineAt = e => { const c = ask && !ask.open && table.at(e.clientX, e.clientY); return c && T.seats[ME]?.hand.includes(c) ? c : null; };
+let grip = null, dragged = false;              // the card under the finger or mouse button, and whether it has moved
+canvas.addEventListener('pointerdown', e => { dragged = false; if (!table || e.button || grip) return; const c = mineAt(e); if (c) { grip = { c, id: e.pointerId, x: e.clientX, y: e.clientY, px: e.clientX, py: e.clientY, at: e.timeStamp, vx: 0, vy: 0 }; canvas.setPointerCapture(e.pointerId); } });
+function letGo(e, cancel) {
+  if (!grip || e.pointerId !== grip.id) return; const { c, vy, at } = grip, was = T.drag; grip = null; T.drag = null; document.body.classList.remove('dragging'); if (!was) return;
+  const p = table.seatAt(e.clientX, e.clientY), flick = vy < -.6 && e.timeStamp - at < 80;
+  if (!cancel && ask && !ask.open && (flick || e.clientY < table.handTop())) put(c, p > 0 && !flick ? p : null); if (ask && !ask.open) { if (T.selected === c) T.selected = null; table.arrange(260, true); drawHand(); }
+}
+canvas.addEventListener('pointerup', e => letGo(e)); canvas.addEventListener('pointercancel', e => letGo(e, true));
 canvas.addEventListener('click', e => {
-  if (!table) return; const c = table.at(e.clientX, e.clientY), p = table.seatAt(e.clientX, e.clientY);
+  if (!table || dragged) return; const c = table.at(e.clientX, e.clientY), p = table.seatAt(e.clientX, e.clientY);
   if (T.show) return c?.value != null && viewCard(c.value);
-  if (c && ask && T.seats[ME].hand.includes(c)) return ask.pick(c);
-  if (p > 0 && tags[p]?.classList.contains('pick')) return ask.target(p);
+  if (mineAt(e)) return lift(c);
+  if (ask && !ask.open && T.selected && table.overPlace(e.clientX, e.clientY)) return put(T.selected);
+  if (ask?.open && p > 0 && tags[p]?.classList.contains('pick') && c !== T.stage?.card) return ask.target(p);
   if (c?.value != null && c.up) viewCard(c.value);
 });
 canvas.addEventListener('pointermove', e => {
-  table?.tilt(e.clientX, e.clientY); if (!table || e.pointerType === 'touch') return; const c = table.at(e.clientX, e.clientY), mine = c && ask && T.seats[ME]?.hand.includes(c) ? c : null;
-  canvas.style.cursor = mine ? 'pointer' : c?.value != null && c.up || T.show && c?.value != null ? 'zoom-in' : ''; if (mine !== T.hover) { const old = T.hover; T.hover = mine; for (const x of [old, mine]) if (x && T.seats[ME].hand.includes(x) && ask) table.fly(x, 140); }
+  if (!table) return; table.tilt(e.clientX, e.clientY);
+  if (grip && e.pointerId === grip.id) {
+    if (!T.drag && Math.hypot(e.clientX - grip.x, e.clientY - grip.y) < 7) return; const dt = Math.max(1, e.timeStamp - grip.at);
+    if (!T.drag) { dragged = true; T.hover = null; T.drag = grip.c; document.body.classList.add('dragging'); canvas.style.cursor = ''; }
+    grip.vx = grip.vx * .5 + (e.clientX - grip.px) / dt * .5; grip.vy = grip.vy * .5 + (e.clientY - grip.py) / dt * .5; Object.assign(grip, { px: e.clientX, py: e.clientY, at: e.timeStamp }); return table.hold(grip.c, e.clientX, e.clientY, grip.vx);
+  }
+  if (e.pointerType === 'touch') return; const c = table.at(e.clientX, e.clientY), mine = mineAt(e);
+  canvas.style.cursor = mine ? 'grab' : T.selected && ask && !ask.open && table.overPlace(e.clientX, e.clientY) ? 'pointer' : c?.value != null && (c.up || T.show) ? 'zoom-in' : '';
+  if (mine !== T.hover) { const old = T.hover; T.hover = mine; for (const x of [old, mine]) if (x && T.seats[ME].hand.includes(x) && ask) table.fly(x, 140, true); }
 });
-addEventListener('resize', () => { if (table) { table.fit(); if (tags.length) placeTags(); } });
+addEventListener('keydown', e => {
+  if (e.ctrlKey || e.metaKey || e.altKey || !table || $('#viewer').open || e.target.matches('select')) return; const k = e.key.toLowerCase(), on = document.activeElement, onButton = on?.matches('button, summary, a, input') && !on.closest('#hand');
+  if (k === 'f' && document.fullscreenEnabled) return full(); if (!$('#start').hidden) return;
+  if (k === 'p' || k === ' ' && !onButton && !on?.closest('#hand')) { e.preventDefault(); return setPaused(!paused); }
+  if ('+=-_'.includes(k)) return setSpeed(SPEEDS.indexOf(speed) + ('+='.includes(k) ? 1 : -1));
+  if (!ask) return;
+  if (ask.open) { if (k === 'escape' || k === 'backspace') { e.preventDefault(); return back(); } if (k === 'enter' && !onButton) { e.preventDefault(); return ask.main?.click(); } return ask.open[k]?.(); }
+  if (k === 'enter' && T.selected && !onButton) { e.preventDefault(); return put(T.selected); }
+  if (k === 'escape' && T.selected) return lift(T.selected);
+  const c = seat(ME).hand[+k - 1]; if (/^[1-3]$/.test(k) && c) lift(c);
+});
+addEventListener('resize', () => { if (table) { table.fit(); if (tags.length) { placeTags(); placeHand(); } } });
 
 // ---- the look: the same choice on the start screen and during a game
 const looks = await available(), first = [query.get('look'), saved.look, 'paper'].find(k => looks.includes(k));
